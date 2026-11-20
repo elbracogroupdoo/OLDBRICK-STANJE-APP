@@ -10,6 +10,7 @@
         {
             public int IdPiva { get; set; }
             public float BrojacStart { get; set; }
+            public int Tocilica { get; set; } = 1;
         }
     }
 }

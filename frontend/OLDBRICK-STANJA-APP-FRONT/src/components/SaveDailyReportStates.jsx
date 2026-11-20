@@ -45,17 +45,51 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     }));
   }
 
+  function handleTapChange(idPiva, tocilica, value) {
+    setValues((prev) => ({
+      ...prev,
+      [idPiva]: {
+        ...prev[idPiva],
+        tocilice: {
+          ...(prev[idPiva]?.tocilice ?? {}),
+          [tocilica]: value,
+        },
+      },
+    }));
+  }
+
+  // Vraca popunjene brojace po tocilicama (ili prazan niz)
+  function parseTocilice(v) {
+    const raw = v?.tocilice;
+    if (!raw) return [];
+    return Object.entries(raw)
+      .filter(([, x]) => x !== "" && x != null)
+      .map(([t, x]) => ({ tocilica: Number(t), izmereno: Number(x) }));
+  }
+
   function openEditModal() {
     const prefill = {};
     items.forEach((x) => {
       prefill[x.idPiva] = {
         izmereno: x.vagaEnd ?? "",
         stanjeUProgramu: x.posEnd ?? "",
+        tocilice:
+          x.tocilice && x.tocilice.length > 1
+            ? Object.fromEntries(
+                x.tocilice.map((t) => [t.tocilica, t.end ?? ""]),
+              )
+            : undefined,
       };
     });
 
     setValues(prefill);
     setMode("edit");
+    setShowModal(true);
+  }
+  function openCreateModal() {
+    // ako dolazimo iz izmene, ocisti popunjene vrednosti iz izmene
+    if (mode === "edit") setValues({});
+    setMode("create");
     setShowModal(true);
   }
 
@@ -70,7 +104,18 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
   }
 
   async function handleSave() {
-    console.log("[BTN] handleSave CALLED", { idNaloga, mode });
+    for (const b of displayArticles) {
+      const n = getTapCount(b);
+      if (n > 1) {
+        const filled = parseTocilice(values[b.id]).length;
+        if (filled > 0 && filled < n) {
+          setStatusType("error");
+          setStatusMessage(`${b.nazivPiva}: unesi brojač za sve točilice.`);
+          return;
+        }
+      }
+    }
+
     setLoading(true);
     setStatusMessage("");
     const debugAllFields = displayArticles.map((b) => {
@@ -96,12 +141,22 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     try {
       // 1) Payload za piva (filter da ne šalješ NaN)
       const dataToSend = Object.entries(values)
-        .map(([idPiva, v]) => ({
-          beerId: Number(idPiva),
-          izmereno: v?.izmereno === "" ? null : Number(v?.izmereno),
-          stanjeUProgramu:
-            v?.stanjeUProgramu === "" ? null : Number(v?.stanjeUProgramu),
-        }))
+        .map(([idPiva, v]) => {
+          const taps = parseTocilice(v);
+          const hasTaps = taps.length > 0;
+          return {
+            beerId: Number(idPiva),
+            izmereno: hasTaps
+              ? null
+              : v?.izmereno === ""
+                ? null
+                : Number(v?.izmereno),
+            stanjeUProgramu:
+              v?.stanjeUProgramu === "" ? null : Number(v?.stanjeUProgramu),
+            ...(hasTaps ? { tocilice: taps } : {}),
+          };
+        })
+
         .filter(
           (x) =>
             Number.isFinite(x.beerId) &&
@@ -196,18 +251,22 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
       setLoading(true);
       setMsg("");
 
-      const payload = Object.entries(values).map(([idPiva, v]) => ({
-        idPiva: Number(idPiva),
-        izmereno: v.izmereno === "" ? null : Number(v.izmereno),
-        stanjeUProgramu:
-          v.stanjeUProgramu === "" ? null : Number(v.stanjeUProgramu),
-      }));
-      console.log(
-        "[UPDATE] payload sample",
-        payload[0],
-        "keys:",
-        Object.keys(payload[0] ?? {}),
-      );
+      const payload = Object.entries(values).map(([idPiva, v]) => {
+        const taps = parseTocilice(v);
+        const hasTaps = taps.length > 0;
+        return {
+          idPiva: Number(idPiva),
+          izmereno: hasTaps
+            ? null
+            : v.izmereno === ""
+              ? null
+              : Number(v.izmereno),
+          stanjeUProgramu:
+            v.stanjeUProgramu === "" ? null : Number(v.stanjeUProgramu),
+          ...(hasTaps ? { tocilice: taps } : {}),
+        };
+      });
+
       const result = await updateDailyReportStatusAndCalculate(
         idNaloga,
         payload,
@@ -342,15 +401,24 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
         return ia - ib;
       });
   }, [articles]);
+  const itemsById = useMemo(
+    () => Object.fromEntries(items.map((x) => [x.idPiva, x])),
+    [items],
+  );
+
+  // Koliko tocilica da prikazem za pivo u formi
+  function getTapCount(b) {
+    const kesa = (b.tipMerenja || "").trim().toLowerCase() === "kesa";
+    if (!kesa) return 1;
+    if (mode === "edit") {
+      const t = itemsById[b.id]?.tocilice;
+      return t && t.length > 1 ? t.length : 1;
+    }
+    return Math.max(b.brojTocilica ?? 1, 1);
+  }
+
+  const hasSavedState = items.length > 0;
   const isKesa = items.tipmerenja;
-
-  if (!idNaloga) {
-    return <div className="text-white/60">Učitavanje...</div>;
-  }
-
-  if (loading) {
-    return;
-  }
 
   return (
     <div className="mt-4">
@@ -358,23 +426,30 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
       <div className="flex flex-col gap-3 items-center">
         <button
           type="button"
-          onClick={() => setShowModal(true)}
-          disabled={!idNaloga}
-          className="w-full max-w-md rounded-lg px-4 py-2 text-lg font-medium bg-yellow-400 text-black transition disabled:opacity-50"
+          onClick={openCreateModal}
+          disabled={!idNaloga || loading || hasSavedState}
+          title={
+            hasSavedState
+              ? "Stanje je već uneto. Koristi izmenu ili obriši nalog."
+              : undefined
+          }
+          className="w-full max-w-md rounded-lg px-4 py-2 text-lg font-medium bg-yellow-400 text-black transition disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Unesi dnevno stanje
         </button>
 
         <button
           onClick={openEditModal}
-          className="w-full max-w-md rounded-lg px-4 py-2 text-lg font-medium bg-yellow-400 text-black transition disabled:opacity-50"
+          disabled={!idNaloga || loading}
+          className="w-full max-w-md rounded-lg px-4 py-2 text-lg font-medium bg-yellow-400 text-black transition disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Izmeni dnevno stanje
         </button>
 
         <button
           onClick={handleDelete}
-          className="w-full max-w-md rounded-lg px-4 py-2 text-lg font-medium bg-red-500 text-white transition hover:bg-red-600"
+          disabled={!idNaloga}
+          className="w-full max-w-md rounded-lg px-4 py-2 text-lg font-medium bg-red-500 text-white transition hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Obriši nalog
         </button>
@@ -471,18 +546,18 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
               {displayArticles.map((b) => {
                 const isKesa =
                   (b.tipMerenja || "").trim().toLowerCase() === "kesa";
+                const tapCount = getTapCount(b);
                 const prev = prevMap[b.id]; // JUCERASNJE VREDNOSTI ZA SVAKO PIVO
                 const vagaDanas = Number(values[b.id]?.izmereno);
                 const posDanas = Number(values[b.id]?.stanjeUProgramu);
 
-                const razlikaVaga =
-                  prev?.prevVaga != null && !Number.isNaN(vagaDanas)
-                    ? Number(prev.prevVaga) - vagaDanas
-                    : null;
                 const razlikaPos =
                   prev?.prevPos != null && !Number.isNaN(posDanas)
                     ? Number(prev.prevPos) - posDanas
                     : null;
+
+                const prevTap = (t) =>
+                  prev?.prevTocilice?.find((x) => x.tocilica === t)?.start;
 
                 return (
                   <div
@@ -493,40 +568,80 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                       {b.nazivPiva}
                     </div>
 
-                    <div className="mb-2 flex items-center justify-between text-xs text-gray-400">
-                      <span>
-                        Prethodni dan {isKesa ? "BROJAČ" : "VAGA"}:{" "}
-                        <span className="text-gray-200 font-medium">
-                          {prev?.prevVaga != null
-                            ? Number(prev.prevVaga).toFixed(2)
-                            : "—"}
+                    {tapCount === 1 && (
+                      <div className="mb-2 flex items-center justify-between text-xs text-gray-400">
+                        <span>
+                          Prethodni dan {isKesa ? "BROJAČ" : "VAGA"}:{" "}
+                          <span className="text-gray-200 font-medium">
+                            {prev?.prevVaga != null
+                              ? Number(prev.prevVaga).toFixed(2)
+                              : "—"}
+                          </span>
                         </span>
-                      </span>
 
-                      <span>
+                        <span>
+                          Prethodni dan PROGRAM:{" "}
+                          <span className="text-gray-200 font-medium">
+                            {prev?.prevPos != null
+                              ? Number(prev.prevPos).toFixed(2)
+                              : "—"}
+                          </span>
+                        </span>
+                      </div>
+                    )}
+
+                    {tapCount > 1 && (
+                      <div className="mb-2 text-xs text-gray-400">
                         Prethodni dan PROGRAM:{" "}
                         <span className="text-gray-200 font-medium">
                           {prev?.prevPos != null
                             ? Number(prev.prevPos).toFixed(2)
                             : "—"}
                         </span>
-                      </span>
-                    </div>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-2 gap-3">
-                      <input
-                        type="number"
-                        placeholder={isKesa ? "BROJAČ" : "VAGA"}
-                        value={values[b.id]?.izmereno ?? ""}
-                        onChange={(e) =>
-                          handleChange(b.id, "izmereno", e.target.value)
-                        }
-                        onWheel={(e) => e.currentTarget.blur()}
-                        className={`rounded bg-white/10 px-3 py-2 text-white
+                      {tapCount === 1 ? (
+                        <input
+                          type="number"
+                          placeholder={isKesa ? "BROJAČ" : "VAGA"}
+                          value={values[b.id]?.izmereno ?? ""}
+                          onChange={(e) =>
+                            handleChange(b.id, "izmereno", e.target.value)
+                          }
+                          onWheel={(e) => e.currentTarget.blur()}
+                          className={`rounded bg-white/10 px-3 py-2 text-white
           ${
             isKesa ? "placeholder:text-blue-400" : "placeholder:text-gray-400"
           }`}
-                      />
+                        />
+                      ) : (
+                        Array.from({ length: tapCount }, (_, i) => i + 1).map(
+                          (t) => (
+                            <div key={t}>
+                              <div className="mb-1 text-xs text-gray-400">
+                                Točilica {t} · juče:{" "}
+                                <span className="text-gray-200 font-medium">
+                                  {prevTap(t) != null
+                                    ? Number(prevTap(t)).toFixed(2)
+                                    : "—"}
+                                </span>
+                              </div>
+                              <input
+                                type="number"
+                                placeholder={`BROJAČ T${t}`}
+                                value={values[b.id]?.tocilice?.[t] ?? ""}
+                                onChange={(e) =>
+                                  handleTapChange(b.id, t, e.target.value)
+                                }
+                                onWheel={(e) => e.currentTarget.blur()}
+                                className="w-full rounded bg-white/10 px-3 py-2 text-white placeholder:text-blue-400"
+                              />
+                            </div>
+                          ),
+                        )
+                      )}
 
                       <input
                         type="number"
@@ -536,17 +651,13 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                           handleChange(b.id, "stanjeUProgramu", e.target.value)
                         }
                         onWheel={(e) => e.currentTarget.blur()}
-                        className="rounded bg-white/10 px-3 py-2 text-white"
+                        className={`rounded bg-white/10 px-3 py-2 text-white ${
+                          tapCount > 1 ? "col-span-2" : ""
+                        }`}
                       />
                     </div>
-                    <div className="mt-2 flex items-center justify-end text-xs text-gray-400">
-                      {/* <span>
-                        Potrošnja {isKesa ? "BROJAČ" : "VAGA"}:{" "}
-                        <span className="text-gray-200 font-medium">
-                          {razlikaVaga != null ? razlikaVaga.toFixed(2) : "—"}
-                        </span>
-                      </span> */}
 
+                    <div className="mt-2 flex items-center justify-end text-xs text-gray-400">
                       <span>
                         Potrošnja POS:{" "}
                         <span className="text-gray-200 font-medium">
@@ -557,6 +668,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                   </div>
                 );
               })}
+
               <ProsutoKantaForm
                 idNaloga={idNaloga}
                 onChange={setProsutoKanta}
@@ -577,7 +689,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
 
               <button
                 type="button"
-                disabled={Object.keys(values).length === 0}
+                disabled={Object.keys(values).length === 0 || loading}
                 onClick={mode === "edit" ? handleUpdateSave : handleSave}
                 className="mt-4 w-full rounded-lg bg-[#FACC15] text-black font-semibold
              px-4 py-2 transition hover:bg-[#fde047]

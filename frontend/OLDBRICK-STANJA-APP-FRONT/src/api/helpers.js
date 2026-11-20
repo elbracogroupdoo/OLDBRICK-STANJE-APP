@@ -101,18 +101,6 @@ export async function getProsutoByRangeForEachBeer(from, to) {
   return data;
 }
 
-export async function addBeerQuantity(idNaloga, idPiva, kolicina) {
-  if (!idNaloga || !idPiva) throw new Error("Nedostaje idNaloga ili idPiva");
-  if (typeof kolicina !== "number" || kolicina <= 0)
-    throw new Error("Kolicina mora biti pozitivan broj");
-
-  const { data } = await httpClient.patch(
-    `/api/dailyreports/${idNaloga}/states/${idPiva}/add`,
-    { kolicina },
-  );
-  return data;
-}
-
 export async function addMoreBeerQuantity(idNaloga, items) {
   const { data } = await httpClient.patch(
     `/api/dailyreports/${idNaloga}/states/add-batch`,
@@ -267,4 +255,12 @@ export async function getRestockForNalog(idNaloga) {
 export async function deleteRestockById(id) {
   const response = await httpClient.delete(`/api/restock/delete/${id}`);
   return response.data;
+}
+
+export async function updateBeerBrojTocilica(id, brojTocilica) {
+  await httpClient.put(`api/Beers/${id}/broj-tocilica`, { brojTocilica });
+}
+
+export async function deleteBeer(id) {
+  await httpClient.delete(`api/Beers/${id}`);
 }

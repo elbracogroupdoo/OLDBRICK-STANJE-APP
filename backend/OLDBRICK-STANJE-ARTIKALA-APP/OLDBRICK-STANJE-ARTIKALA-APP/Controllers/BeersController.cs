@@ -81,5 +81,31 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Controllers
                 return BadRequest(ex.Message);
             }
         }
+
+        [HttpPut("{id:int}/broj-tocilica")]
+        public async Task<IActionResult> SetBrojTocilica(int id, [FromBody] SetBrojTocilicaDto dto)
+        {
+            try
+            {
+                await _beerService.SetBrojTocilicaAsync(id, dto.BrojTocilica);
+                return NoContent();
+            }
+            catch (KeyNotFoundException ex) { return NotFound(ex.Message); }
+            catch (ArgumentException ex) { return BadRequest(ex.Message); }
+        }
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> DeleteBeer(int id)
+        {
+            try
+            {
+                await _beerService.DeleteBeerAsync(id);
+                return NoContent();
+            }
+            catch (KeyNotFoundException ex) { return NotFound(ex.Message); }
+            catch (InvalidOperationException ex) { return Conflict(ex.Message); }
+        }
+
+
     }
 }

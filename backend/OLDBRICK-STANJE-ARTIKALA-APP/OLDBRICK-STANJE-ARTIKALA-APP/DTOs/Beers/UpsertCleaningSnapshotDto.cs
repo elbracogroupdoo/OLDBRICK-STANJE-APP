@@ -6,6 +6,7 @@
         public int IdNaloga { get; set; }
         public DateOnly Datum { get; set; }
         public float BrojacStart { get; set; }
+        public int Tocilica { get; set; } = 1;
 
     }
 }

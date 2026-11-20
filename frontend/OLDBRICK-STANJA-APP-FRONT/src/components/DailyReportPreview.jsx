@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
+import ClipLoader from "react-spinners/ClipLoader";
 import {
   getReportStatesById,
   getTotalPotrosnjaVagaAndPos,
-  getDailyReportByDateWithBiggerOutput,
   getTotalsSinceLastInventoryReset,
   getBeerShortageTotalsForNalog,
 } from "../api/helpers";
@@ -18,65 +18,77 @@ function DailyReportPreview({
   const [showDetails, setShowDetails] = useState(false);
   const [totals, setTotals] = useState(null);
   const [sinceLastInventory, setSinceLastInventory] = useState(null);
-  const [loading, setLoading] = useState(false);
   const [shortagePerBeer, setShortagePerBeer] = useState([]);
+  const [detailsLoading, setDetailsLoading] = useState(false);
 
-  const calculated = data?.totalProsuto != null;
+  const calculated = (data?.items?.length ?? 0) > 0;
 
   useEffect(() => {
     onCalculatedChange?.(!!calculated);
   }, [calculated, onCalculatedChange]);
 
+  // reset kad se promeni nalog
   useEffect(() => {
     if (!idNaloga) return;
 
-    setLoading(true);
     setData(null);
-    setTotals(null);
-    setSinceLastInventory(null);
-    setShortagePerBeer([]);
     setShowDetails(false);
   }, [idNaloga]);
 
+  // 1) BRZO: samo stanja (Manjak vaga / OTPIS)
   useEffect(() => {
     if (!idNaloga) return;
 
     let cancelled = false;
+    setTotals(null);
+    setSinceLastInventory(null);
+    setShortagePerBeer([]);
 
-    (async () => {
-      try {
-        const [states, totalsRes, inv, shortage] = await Promise.all([
-          getReportStatesById(idNaloga),
-          getTotalPotrosnjaVagaAndPos(idNaloga),
-          getTotalsSinceLastInventoryReset(idNaloga),
-          getBeerShortageTotalsForNalog(idNaloga),
-        ]);
-
-        if (cancelled) return;
-
-        setData(states);
-        setTotals(totalsRes);
-        setSinceLastInventory(inv);
-        setShortagePerBeer(shortage || []);
-      } catch (err) {
-        if (cancelled) return;
-        console.log("FETCH ERROR:", err);
-        setShortagePerBeer([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
+    getReportStatesById(idNaloga)
+      .then((states) => {
+        if (!cancelled) setData(states);
+      })
+      .catch((err) => {
+        if (!cancelled) console.log("FETCH ERROR:", err);
+      });
 
     return () => {
       cancelled = true;
     };
   }, [idNaloga, refreshKey]);
 
-  console.log("TOTALS IN DailyReportPreview:", totals);
-  console.log("SHORTAGE PER BEER:", shortagePerBeer);
+  // 2) SPORO: tek kad se klikne "Detaljno dnevno stanje artikala"
+  useEffect(() => {
+    if (!idNaloga || !showDetails) return;
 
-  if (!data) {
-    return <div>Loading...</div>;
+    let cancelled = false;
+    setDetailsLoading(true);
+
+    Promise.all([
+      getTotalPotrosnjaVagaAndPos(idNaloga),
+      getTotalsSinceLastInventoryReset(idNaloga),
+      getBeerShortageTotalsForNalog(idNaloga),
+    ])
+      .then(([totalsRes, inv, shortage]) => {
+        if (cancelled) return;
+        setTotals(totalsRes);
+        setSinceLastInventory(inv);
+        setShortagePerBeer(shortage || []);
+      })
+      .catch((err) => {
+        if (!cancelled) console.log("DETAILS FETCH ERROR:", err);
+      })
+      .finally(() => {
+        if (!cancelled) setDetailsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [idNaloga, refreshKey, showDetails]);
+
+  if (!idNaloga) {
+    return null;
   }
 
   return (
@@ -85,32 +97,51 @@ function DailyReportPreview({
         Manjak vaga - potrošnja POS:{" "}
         <span
           className={`font-semibold ${
-            data.totalProsuto < 0 ? "text-red-400" : "text-green-400"
+            !data
+              ? "text-gray-500"
+              : data.totalProsuto < 0
+                ? "text-red-400"
+                : "text-green-400"
           }`}
         >
-          {data.totalProsuto === 0 ? data.totalProsuto : `${data.totalProsuto}`}
+          {!data ? <ClipLoader size={16} color="#FACC15" /> : data.totalProsuto}
         </span>
       </h3>
+
       <h3 className="text-center text-lg text-gray-300 mb-3">
         OTPIS:{" "}
         <span
           className={`font-semibold ${
-            data.prosutoKanta < 0 ? "text-green-400" : "text-red-400"
+            !data
+              ? "text-gray-500"
+              : data.prosutoKanta < 0
+                ? "text-green-400"
+                : "text-red-400"
           }`}
         >
-          {data.prosutoKanta === 0
-            ? data.prosutoKanta
-            : `-${data.prosutoKanta}`}
+          {!data ? (
+            <ClipLoader size={16} color="#FACC15" />
+          ) : data.prosutoKanta === 0 ? (
+            data.prosutoKanta
+          ) : (
+            `-${data.prosutoKanta}`
+          )}
         </span>
       </h3>
+
       <button
         type="button"
-        onClick={() => setShowDetails(true)}
+        onClick={() => {
+          setDetailsLoading(true);
+          setShowDetails(true);
+        }}
+        disabled={!data}
         className="rounded-lg px-4 py-2 text-sm font-medium
-             bg-yellow-400 text-black transition"
+             bg-yellow-400 text-black transition disabled:opacity-50 disabled:cursor-not-allowed"
       >
         Detaljno dnevno stanje artikala
       </button>
+
       {showDetails && data && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           {/* BACKDROP */}
@@ -145,6 +176,7 @@ function DailyReportPreview({
               totals={totals}
               sinceLastInventory={sinceLastInventory}
               shortagePerBeer={shortagePerBeer}
+              detailsLoading={detailsLoading}
             />
           </div>
         </div>

@@ -6,6 +6,7 @@
         public string NazivPiva { get; set; } = null!;
         public string TipMerenja { get; set; } = null!;
         public bool IsActive { get; set; }
+        public int BrojTocilica { get; set; } = 1;
 
     }
 }

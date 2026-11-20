@@ -129,6 +129,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP
             builder.Services.AddScoped<IDailyBeerStateService, DailyBeerStateService>();
             builder.Services.AddScoped<IProsutoService, ProsutoService>();
             builder.Services.AddScoped<IRestockService, RestockService>();
+            builder.Services.AddScoped<ITapBaselineService, TapBaselineService>();
+
 
             // Auth
             builder.Services.AddAuthentication(options =>

@@ -26,6 +26,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Data
 
         public DbSet<DailyBeerShortage> DailyBeerShortages => Set<DailyBeerShortage>();
         public DbSet<DailyCleaningSnapshot> DailyCleaningSnapshots => Set<DailyCleaningSnapshot>();
+        public DbSet<DailyBeerStateTap> DailyBeerStateTaps => Set<DailyBeerStateTap>();
+
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -52,6 +54,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Data
                 e.Property(e => e.NazivPiva).HasColumnName("naziv_piva");
                 e.Property(e => e.TipMerenja).HasColumnName("tip_merenja");
                 e.Property(e => e.IsActive).HasColumnName("isActive");
+                e.Property(e => e.BrojTocilica).HasColumnName("broj_tocilica");
+
             });
 
             modelBuilder.Entity<DailyReport>(e =>
@@ -179,6 +183,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Data
                     .HasColumnName("updated_at")
                     .HasDefaultValueSql("now()")
                     .ValueGeneratedOnAddOrUpdate();
+
+
             });
             modelBuilder.Entity<DailyBeerShortage>(e =>
             {
@@ -218,19 +224,26 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Data
                 e.Property(e => e.IdNaloga).HasColumnName("IdNaloga");
                 e.Property(e => e.CreatedAt).HasColumnName("created_at").
                 HasDefaultValueSql("now()").ValueGeneratedOnAdd();
+                e.Property(e => e.Tocilica).HasColumnName("tocilica");
+
             });
 
-            modelBuilder.Entity<DailyReportTotalsCache>(e =>
+            modelBuilder.Entity<DailyBeerStateTap>(e =>
             {
-                e.ToTable("DailyReportTotalsCache");
-                e.HasKey(e => e.IdNaloga);
-                e.Property(e => e.IdNaloga).HasColumnName("IdNaloga");
-                e.Property(e => e.TotalVagaPotrosnja).HasColumnName("TotalVagaPotrosnja");
-                e.Property(e => e.TotalPosPotrosnja).HasColumnName("TotalPosPotrosnja");
-                e.Property(e => e.TotalProsuto).HasColumnName("TotalProsuto");
-                e.Property(e => e.CalculatedAt).HasColumnName("CalculatedAt");
-                e.Property(e => e.TotalProsutoPoApp).HasColumnName("TotalProsutoPoApp");
+                e.ToTable("TAB3_tocilice");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id");
+                e.Property(x => x.IdNaloga).HasColumnName("id_naloga");
+                e.Property(x => x.IdPiva).HasColumnName("id_piva");
+                e.Property(x => x.Tocilica).HasColumnName("tocilica");
+                e.Property(x => x.Izmereno).HasColumnName("izmereno");
+                e.Property(x => x.CreatedAt).HasColumnName("created_at")
+                    .HasDefaultValueSql("now()").ValueGeneratedOnAdd();
+                e.HasIndex(x => new { x.IdNaloga, x.IdPiva, x.Tocilica }).IsUnique();
             });
+
+
+
         }
     }
 }

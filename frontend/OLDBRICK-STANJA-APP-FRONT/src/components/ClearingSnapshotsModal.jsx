@@ -29,6 +29,7 @@ function CleaningSnapshotsModal({
           .map((x) => ({
             idPiva: x.id,
             naziv: x.nazivPiva,
+            brojTocilica: x.brojTocilica ?? 1,
           }));
 
         setBeers(onlyKesa);

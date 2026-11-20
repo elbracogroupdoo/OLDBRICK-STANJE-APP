@@ -8,5 +8,7 @@
         public DateOnly Datum { get; set; }
         public float BrojacStartAfterCleaning { get; set; }
         public DateTime CreatedAt { get; set; }
+        public int Tocilica { get; set; } = 1;
+
     }
 }

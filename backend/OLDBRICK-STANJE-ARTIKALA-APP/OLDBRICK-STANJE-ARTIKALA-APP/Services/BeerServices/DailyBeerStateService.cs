@@ -37,7 +37,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
             // 1) SVA piva (TAB1)
             var allBeers = await _context.Beers
-                .Select(b => new { b.Id, b.NazivPiva })
+                .Select(b => new { b.Id, b.NazivPiva, b.BrojTocilica, b.IsActive })
                 .ToListAsync();
 
             // 2) Prethodni nalog (po datumu)
@@ -70,12 +70,26 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
             // 3) Prev states map (IdPiva -> state)
             Dictionary<int, DailyBeerState> prevMap = new();
+
+
             if (prevReport != null)
             {
                 prevMap = await _context.DailyBeerStates
                     .Where(s => s.IdNaloga == prevReport.IdNaloga)
                     .ToDictionaryAsync(s => s.IdPiva);
             }
+
+            Dictionary<int, List<DailyBeerStateTap>> prevTaps = new();
+            if (prevReport != null)
+            {
+                prevTaps = (await _context.DailyBeerStateTaps
+                    .AsNoTracking()
+                    .Where(t => t.IdNaloga == prevReport.IdNaloga)
+                    .ToListAsync())
+                    .GroupBy(t => t.IdPiva)
+                    .ToDictionary(g => g.Key, g => g.ToList());
+            }
+
 
             // 4) Current states map (IdPiva -> state) za ovaj nalog (sva piva)
             var currentMap = await _context.DailyBeerStates
@@ -106,10 +120,31 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
                 prevResetMap.TryGetValue(beer.Id, out var prevResetItem);
 
+                // Pivo bez ikakve istorije (ili neaktivno i nije poslato): ne pravimo prazan red,
+                // da prvi pravi unos ne bi bio racunat u odnosu na nule.
+                if (dto == null && !currentMap.ContainsKey(beer.Id) &&
+                    ((prev == null && prevResetItem == null) || !beer.IsActive))
+                    continue;
+
                 var baseIzmereno = prevResetItem?.IzmerenoSnapshot ?? prev?.Izmereno ?? 0f;
                 var baseProgram = prevResetItem?.PosSnapshot ?? prev?.StanjeUProgramu ?? 0f;
 
-                var finalIzmereno = dto?.Izmereno ?? baseIzmereno;
+                float finalIzmereno;
+                if (beer.BrojTocilica > 1 && dto?.Tocilice is { Count: > 0 })
+                {
+                    finalIzmereno = await ApplyTapsAsync(idNaloga, beer.Id, beer.BrojTocilica, dto.Tocilice);
+                }
+                else if (beer.BrojTocilica > 1 && dto == null && prevTaps.TryGetValue(beer.Id, out var pt) && pt.Count > 0)
+                {
+                    // pivo nije diranu danas -> prepisi juce (nema potrosnje)
+                    finalIzmereno = await ApplyTapsAsync(idNaloga, beer.Id, beer.BrojTocilica,
+                        pt.Select(x => new TapValueDto { Tocilica = x.Tocilica, Izmereno = x.Izmereno }).ToList());
+                }
+                else
+                {
+                    finalIzmereno = dto?.Izmereno ?? baseIzmereno;
+                }
+
                 var finalProgram = dto?.StanjeUProgramu ?? baseProgram;
 
                 if (!currentMap.TryGetValue(beer.Id, out var existing))
@@ -286,16 +321,19 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                 // Baza od JUCE (prioritet: popis -> TAB3) -> ako ga nema dodaj sa 0 vrednostima (znaci da je juce bilo 0)
                 float baseIzmereno = 0;
                 float basePos = 0;
+                bool hasBase = false;
 
                 if (prevResetByBeerId.TryGetValue(idPiva, out var reset))
                 {
                     baseIzmereno = reset.IzmerenoSnapshot;
                     basePos = reset.PosSnapshot;
+                    hasBase = true;
                 }
                 else if (prevStateByBeerId.TryGetValue(idPiva, out var st))
                 {
                     baseIzmereno = st.Izmereno;
                     basePos = st.StanjeUProgramu;
+                    hasBase = true;
                 }
 
                 // Ako vec postoji snapshot za danas -> update (cak i kad je add=0, samo UpdatedAt pomeri)
@@ -332,6 +370,9 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
                     continue;
                 }
+
+                // Nema istorije i nema dopune -> ne pravimo snapshot sa nulama
+                if (!hasBase && add == 0) continue;
 
                 // Nema snapshot-a za danas -> kreiraj novi (base + add, gde add moze biti 0)
                 float newIzmereno = baseIzmereno;
@@ -376,9 +417,24 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
             }
 
             await _context.SaveChangesAsync();
+
+            // Ako je stanje za ovaj nalog vec upisano, dopuna menja start -> preracunaj dan,
+            // manjak i sve naredne naloge (isto kao kod izmene stanja)
+            var hasStates = await _context.DailyBeerStates
+                .AnyAsync(s => s.IdNaloga == idNaloga);
+
+            if (hasStates)
+            {
+                await _dailyReportService.RecalculateProsutoJednogPivaAsync(idNaloga);
+                await _prosutoService.CalculateAndSaveAsync(idNaloga);
+                await _beerService.SaveDailyBeerShortageAsync(idNaloga);
+                await RecalculateChainFromAsync(idNaloga);
+            }
+
             await tx.CommitAsync();
 
             return result;
+
         }
 
 
@@ -449,6 +505,10 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
                 _context.DailyReports.Remove(trackedReport!);
 
+                var taps = await _context.DailyBeerStateTaps.Where(t => t.IdNaloga == idNaloga).ToListAsync();
+                _context.DailyBeerStateTaps.RemoveRange(taps);
+
+
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
             }
@@ -480,14 +540,15 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
             if (items == null || items.Count == 0) throw new ArgumentException("Items lista je prazna.");
 
 
-            foreach(var dto in items)
+            foreach (var dto in items)
             {
                 if (dto.IdPiva <= 0) throw new ArgumentException("IdPiva nije validan.");
                 if (dto.Izmereno is < 0) throw new ArgumentException("Izmereno ne sme biti negativno.");
                 if (dto.StanjeUProgramu is < 0) throw new ArgumentException("Stanje u programu ne sme biti negativno.");
-                if (dto.Izmereno == null && dto.StanjeUProgramu == null)
+                if (dto.Izmereno == null && dto.StanjeUProgramu == null && (dto.Tocilice == null || dto.Tocilice.Count == 0))
                     throw new ArgumentException("Moraš poslati bar jedno polje za update.");
             }
+
 
             var idPivaList = items.Select(x => x.IdPiva).Distinct().ToList();
 
@@ -496,20 +557,48 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
             var states = await _context.DailyBeerStates.Where(s => s.IdNaloga == idNaloga && idPivaList.Contains(s.IdPiva))
                 .ToListAsync();
 
+            var brojTocilica = await _context.Beers
+    .Where(b => idPivaList.Contains(b.Id))
+    .ToDictionaryAsync(b => b.Id, b => b.BrojTocilica);
+
+
             var found = states.Select(s => s.IdPiva).ToHashSet();
-            var missing = idPivaList.Where(id => !found.Contains(id)).ToList();
-            if(missing.Count > 0)
+            var missingIds = idPivaList.Where(id => !found.Contains(id)).ToList();
+
+            if (missingIds.Count > 0)
             {
-                throw new KeyNotFoundException
-                    ($"Ne postoji stanje u TAB3 za IdNaloga={idNaloga} za IdPiva: " +
-                    $"{string.Join(", ", missing)}");
+                // Pivo koje jos nema red u ovom nalogu (npr. novo ili tek aktivirano) -> napravi ga
+                var beerNames = await _context.Beers
+                    .Where(b => missingIds.Contains(b.Id))
+                    .ToDictionaryAsync(b => b.Id, b => b.NazivPiva);
+
+                foreach (var id in missingIds)
+                {
+                    if (!beerNames.TryGetValue(id, out var naziv))
+                        throw new KeyNotFoundException($"Pivo sa ID {id} ne postoji.");
+
+                    var newState = new DailyBeerState
+                    {
+                        IdNaloga = idNaloga,
+                        IdPiva = id,
+                        NazivPiva = naziv,
+                        Izmereno = 0,
+                        StanjeUProgramu = 0
+                    };
+                    _context.DailyBeerStates.Add(newState);
+                    states.Add(newState);
+                }
             }
 
             foreach (var s in states)
             {
                 var dto = items.First(x => x.IdPiva == s.IdPiva);
 
-                if (dto.Izmereno.HasValue) s.Izmereno = dto.Izmereno.Value;
+                if (dto.Tocilice is { Count: > 0 })
+                    s.Izmereno = await ApplyTapsAsync(idNaloga, s.IdPiva, brojTocilica[s.IdPiva], dto.Tocilice);
+                else if (dto.Izmereno.HasValue)
+                    s.Izmereno = dto.Izmereno.Value;
+
                 if (dto.StanjeUProgramu.HasValue) s.StanjeUProgramu = dto.StanjeUProgramu.Value;
             }
 
@@ -560,17 +649,19 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
         {
             if (dto.IdNaloga <= 0) throw new ArgumentException("IdNaloga nije validan.");
             if (dto.IdPiva <= 0) throw new ArgumentException("IdPiva nije validan.");
+            if (dto.Tocilica < 1) throw new ArgumentException("Tocilica nije validna.");
             if (dto.BrojacStart < 0) throw new ArgumentException("BrojacStart ne moze biti negativan.");
 
             var existing = await _context.DailyCleaningSnapshots.FirstOrDefaultAsync
-                (x => x.IdNaloga == dto.IdNaloga && x.IdPiva == dto.IdPiva); 
+                (x => x.IdNaloga == dto.IdNaloga && x.IdPiva == dto.IdPiva && x.Tocilica == dto.Tocilica);
 
-            if(existing == null)
+            if (existing == null)
             {
                 var row = new DailyCleaningSnapshot
                 {
                     IdPiva = dto.IdPiva,
                     IdNaloga = dto.IdNaloga,
+                    Tocilica = dto.Tocilica,
                     Datum = dto.Datum,
                     BrojacStartAfterCleaning = dto.BrojacStart
                 };
@@ -593,12 +684,15 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
             if (dto.Items == null || dto.Items.Count == 0)
                 throw new ArgumentException("Items je prazan.");
 
-            var normalized = dto.Items.GroupBy(x => x.IdPiva).Select(g => g.Last()).ToList();
+            var normalized = dto.Items
+                .GroupBy(x => (x.IdPiva, x.Tocilica))
+                .Select(g => g.Last())
+                .ToList();
 
-            foreach(var item in normalized)
+            foreach (var item in normalized)
             {
-               
                 if (item.IdPiva <= 0) throw new ArgumentException("IdPiva nije validan.");
+                if (item.Tocilica < 1) throw new ArgumentException("Tocilica nije validna.");
                 if (item.BrojacStart < 0) throw new ArgumentException("BrojacStart ne moze biti negativan.");
             }
 
@@ -610,13 +704,13 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                         .Where(x => x.IdNaloga == dto.IdNaloga && beerIds.Contains(x.IdPiva))
                         .ToListAsync();
 
-            var existingMap = existingRows.ToDictionary(x => x.IdPiva);
+            var existingMap = existingRows.ToDictionary(x => (x.IdPiva, x.Tocilica));
 
             var touched = new List<DailyCleaningSnapshot>();
 
-            foreach(var item in normalized)
+            foreach (var item in normalized)
             {
-                if(existingMap.TryGetValue(item.IdPiva, out var existing))
+                if (existingMap.TryGetValue((item.IdPiva, item.Tocilica), out var existing))
                 {
                     existing.BrojacStartAfterCleaning = item.BrojacStart;
                     touched.Add(existing);
@@ -627,6 +721,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                     {
                         IdPiva = item.IdPiva,
                         IdNaloga = dto.IdNaloga,
+                        Tocilica = item.Tocilica,
                         Datum = dto.Datum,
                         BrojacStartAfterCleaning = item.BrojacStart
                     };
@@ -638,6 +733,49 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
             await tx.CommitAsync();
             return touched;
         }
+
+        private async Task<float> ApplyTapsAsync(int idNaloga, int idPiva, int brojTocilica, List<TapValueDto> incoming)
+        {
+            var existing = await _context.DailyBeerStateTaps
+                .Where(t => t.IdNaloga == idNaloga && t.IdPiva == idPiva)
+                .ToListAsync();
+
+            // dan koji je vec snimljen sa vise tocilica zadrzava svoj broj
+            var n = Math.Max(brojTocilica, existing.Count == 0 ? 0 : existing.Max(t => t.Tocilica));
+
+            var inc = incoming
+                .Where(x => x != null)
+                .GroupBy(x => x.Tocilica)
+                .ToDictionary(g => g.Key, g => g.Last().Izmereno);
+
+            if (inc.Keys.Any(k => k < 1 || k > n))
+                throw new ArgumentException("Nevalidan broj tocilice.");
+
+            float sum = 0;
+            for (int t = 1; t <= n; t++)
+            {
+                var row = existing.FirstOrDefault(e => e.Tocilica == t);
+                float? val = inc.TryGetValue(t, out var v) && v.HasValue ? v : row?.Izmereno;
+
+                if (val == null) throw new ArgumentException($"Unesi brojac za tocilicu {t}.");
+                if (val < 0) throw new ArgumentException("Izmereno ne moze biti negativno.");
+
+                if (row == null)
+                    _context.DailyBeerStateTaps.Add(new DailyBeerStateTap
+                    {
+                        IdNaloga = idNaloga,
+                        IdPiva = idPiva,
+                        Tocilica = t,
+                        Izmereno = val.Value
+                    });
+                else
+                    row.Izmereno = val.Value;
+
+                sum += val.Value;
+            }
+            return sum;
+        }
+
 
 
 

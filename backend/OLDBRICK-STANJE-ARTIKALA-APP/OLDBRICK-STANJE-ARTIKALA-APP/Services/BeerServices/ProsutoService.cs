@@ -9,11 +9,14 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
     public class ProsutoService : IProsutoService
     {
         private readonly AppDbContext _context;
+        private readonly ITapBaselineService _taps;
 
-        public ProsutoService(AppDbContext context)
+        public ProsutoService(AppDbContext context, ITapBaselineService taps)
         {
             _context = context;
+            _taps = taps;
         }
+
 
         public async Task<ProsutoResultDto> CalculateAndSaveAsync(int idNaloga)
         {
@@ -100,6 +103,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                     g => g.Key,
                     g => g.OrderByDescending(z => z.Id).First().BrojacStartAfterCleaning
                 );
+            var tapInfo = await _taps.GetForReportAsync(idNaloga, report.Datum, states);
+
             // =========================
             // 1) Poslednji popis PRE ovog dana (baseline)
             // =========================
@@ -108,6 +113,14 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                 .Where(r => DateOnly.FromDateTime(r.DatumPopisa.Date) < report.Datum)
                 .OrderByDescending(r => r.DatumPopisa)
                 .ThenByDescending(r => r.Id)
+                .FirstOrDefaultAsync();
+
+            // Prethodni dan = SAMO neposredno prethodni nalog (novo/tek aktivirano pivo nema baseline -> start = end)
+            var prevNalogId = await _context.DailyReports
+                .AsNoTracking()
+                .Where(r => r.Datum < report.Datum)
+                .OrderByDescending(r => r.Datum)
+                .Select(r => (int?)r.IdNaloga)
                 .FirstOrDefaultAsync();
 
             DateOnly? resetDate = lastReset != null
@@ -157,7 +170,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                             st => st.IdNaloga,
                             dr => dr.IdNaloga,
                             (st, dr) => new { st, dr })
-                        .Where(x => x.st.IdPiva == s.IdPiva && x.dr.Datum < report.Datum);
+                        .Where(x => x.st.IdPiva == s.IdPiva && x.dr.Datum < report.Datum && x.dr.IdNaloga == prevNalogId);
 
                     if (resetDate != null)
                     {
@@ -195,6 +208,11 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                 {
                     startVaga = cleaningStart;
                 }
+                if (tapInfo.TryGetValue(s.IdPiva, out var tapRes))
+                {
+                    startVaga = tapRes.StartSum;
+                }
+
 
                 var endVaga = s.Izmereno;
                 var endPos = s.StanjeUProgramu;
@@ -334,7 +352,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                      b => new
                      {
                          b.TipMerenja,
-                         b.IsActive
+                         b.IsActive,
+                         b.BrojTocilica
                      });
 
             var restockArticles = await _context.Restocks
@@ -367,6 +386,17 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                     g => g.Key,
                     g => g.OrderByDescending(z => z.Id).First().BrojacStartAfterCleaning
                 );
+            var tapInfo = await _taps.GetForReportAsync(idNaloga, reportDate, currentStates);
+
+            // Prethodni dan = SAMO neposredno prethodni nalog
+            var prevNalogId = await _context.DailyReports
+                .AsNoTracking()
+                .Where(r => r.Datum < reportDate)
+                .OrderByDescending(r => r.Datum)
+                .Select(r => (int?)r.IdNaloga)
+                .FirstOrDefaultAsync();
+
+
 
             var lastRestart = await _context.InventoryResets
                 .AsNoTracking()
@@ -441,7 +471,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                             st => st.IdNaloga,
                             dr => dr.IdNaloga,
                             (st, dr) => new { st, dr })
-                        .Where(x => x.st.IdPiva == current.IdPiva && x.dr.Datum < reportDate)
+                        .Where(x => x.st.IdPiva == current.IdPiva && x.dr.Datum < reportDate && x.dr.IdNaloga == prevNalogId)
                         .OrderByDescending(x => x.dr.Datum)
                         .Select(x => x.st)
                         .FirstOrDefaultAsync();
@@ -453,7 +483,10 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                 {
                     vagaStart = cleaningStart;
                 }
-
+                if (tapInfo.TryGetValue(current.IdPiva, out var tapRes))
+                {
+                    vagaStart = tapRes.StartSum;
+                }
 
                 float vagaEnd = current.Izmereno;
                 float posEnd = current.StanjeUProgramu;
@@ -498,7 +531,12 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
                     Odstupanje = odstupanje,
                     TipMerenja = tip,
-                    IsActive = beerMeta.IsActive
+                    IsActive = beerMeta.IsActive,
+                    BrojTocilica = beerMeta.BrojTocilica,
+                    Tocilice = BuildTaps(tapInfo, current.IdPiva, beerMeta.BrojTocilica),
+                    DodataKolicina = restockArticles.TryGetValue(current.IdPiva, out var dodato) ? dodato : 0
+
+
                 });
             }
 
@@ -513,6 +551,15 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
 
 
+
+        private static List<TapDto> BuildTaps(Dictionary<int, TapBaselineResult> info, int idPiva, int brojTocilica)
+        {
+            var taps = info.TryGetValue(idPiva, out var r) ? r.Taps.ToList() : new List<TapDto>();
+            for (int t = 1; t <= brojTocilica; t++)
+                if (!taps.Any(x => x.Tocilica == t)) taps.Add(new TapDto { Tocilica = t });
+            taps = taps.OrderBy(x => x.Tocilica).ToList();
+            return taps.Count > 1 ? taps : new List<TapDto>();
+        }
 
         public async Task<float> CalculateAndSaveProsutoRazlikaAsync(int idNaloga)
         {
@@ -734,12 +781,22 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                     );
             }
 
+            var tapInfo = await _taps.GetForReportAsync(idNaloga, report.Datum, states);
+
+            // Prethodni dan = SAMO neposredno prethodni nalog
+            var prevNalogId = await _context.DailyReports
+                .AsNoTracking()
+                .Where(r => r.Datum < report.Datum)
+                .OrderByDescending(r => r.Datum)
+                .Select(r => (int?)r.IdNaloga)
+                .FirstOrDefaultAsync();
+
             float sumNeg = 0;
             float sumPos = 0;
 
             foreach (var s in states)
             {
-               
+
                 float startVaga;
                 float startPos;
 
@@ -760,7 +817,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                             st => st.IdNaloga,
                             dr => dr.IdNaloga,
                             (st, dr) => new { st, dr })
-                        .Where(x => x.st.IdPiva == s.IdPiva && x.dr.Datum < report.Datum)
+                        .Where(x => x.st.IdPiva == s.IdPiva && x.dr.Datum < report.Datum && x.dr.IdNaloga == prevNalogId)
                         .OrderByDescending(x => x.dr.Datum)
                         .Select(x => x.st)
                         .FirstOrDefaultAsync();
@@ -772,6 +829,11 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                 if (cleaningByBeerId.TryGetValue(s.IdPiva, out var cleaningStart))
                 {
                     startVaga = cleaningStart;
+                }
+
+                if (tapInfo.TryGetValue(s.IdPiva, out var tapRes))
+                {
+                    startVaga = tapRes.StartSum;
                 }
 
                 var endVaga = s.Izmereno;
@@ -830,6 +892,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
             return (result, totalvagaPotrosnja, totalposPotrosnja);
         }
+
+
 
 
 

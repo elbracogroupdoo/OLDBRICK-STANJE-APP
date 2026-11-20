@@ -57,7 +57,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                     Id = b.Id,
                     NazivPiva = b.NazivPiva,
                     TipMerenja = b.TipMerenja,
-                    IsActive = b.IsActive
+                    IsActive = b.IsActive,
+                    BrojTocilica = b.BrojTocilica
                 })
                 .ToListAsync();
         }
@@ -227,6 +228,46 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
             await _context.SaveChangesAsync();
         }
+
+        private const int MaxTocilica = 8;
+
+        public async Task SetBrojTocilicaAsync(int id, int brojTocilica)
+        {
+            if (brojTocilica < 1 || brojTocilica > MaxTocilica)
+                throw new ArgumentException($"Broj tocilica mora biti izmedju 1 i {MaxTocilica}.");
+
+            var beer = await _context.Beers.FirstOrDefaultAsync(b => b.Id == id)
+                ?? throw new KeyNotFoundException("Pivo ne postoji.");
+
+            if (brojTocilica > 1 && !string.Equals(beer.TipMerenja?.Trim(), "kesa", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Vise tocilica je moguce samo za tip merenja Kesa.");
+
+            beer.BrojTocilica = brojTocilica;
+            await _context.SaveChangesAsync();
+        }
+        public async Task DeleteBeerAsync(int id)
+        {
+            var beer = await _context.Beers.FirstOrDefaultAsync(b => b.Id == id)
+                ?? throw new KeyNotFoundException("Pivo ne postoji.");
+
+            var hasHistory =
+                await _context.DailyBeerStates.AnyAsync(x => x.IdPiva == id) ||
+                await _context.DailyBeerStateTaps.AnyAsync(x => x.IdPiva == id) ||
+                await _context.Restocks.AnyAsync(x => x.IdPiva == id) ||
+                await _context.DailyRestockSnapshots.AnyAsync(x => x.IdPiva == id) ||
+                await _context.DailyBeerShortages.AnyAsync(x => x.IdPiva == id) ||
+                await _context.DailyCleaningSnapshots.AnyAsync(x => x.IdPiva == id) ||
+                await _context.InventoryResetItems.AnyAsync(x => x.IdPiva == id);
+
+            if (hasHistory)
+                throw new InvalidOperationException(
+                    "Pivo ima istoriju (nalozi, popisi ili dopune) i ne može se obrisati. Deaktiviraj ga umesto brisanja.");
+
+            _context.Beers.Remove(beer);
+            await _context.SaveChangesAsync();
+        }
+
+
 
     }
 }

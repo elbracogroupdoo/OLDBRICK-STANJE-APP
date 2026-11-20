@@ -14,11 +14,15 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.DailyReports
         private readonly AppDbContext _context;
         private readonly IProsutoService _prosutoService;
 
-        public DailyReportService(AppDbContext context, IProsutoService prosutoService)
+        private readonly ITapBaselineService _taps;
+
+        public DailyReportService(AppDbContext context, IProsutoService prosutoService, ITapBaselineService taps)
         {
             _context = context;
             _prosutoService = prosutoService;
+            _taps = taps;
         }
+
 
         public async Task<DailyReportResponseDto> CreateByDateAsync(DateOnly datum)
         {
@@ -221,29 +225,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.DailyReports
             await _context.SaveChangesAsync();
         }
 
-        //UPIS (MOZDA ZATREBA!)
-        public async Task<TotalPotrosnjaDto> PostTotalPotrosnjaVagaAndPOS(int idNaloga)
-        {
-            var (result, totalVaga, totalPos) =
-                await _prosutoService.CalcProsutoForPotrosnjaVagaAndPos(idNaloga);
-
-            var report = await _context.DailyReports
-                .FirstOrDefaultAsync(x => x.IdNaloga == idNaloga);
-
-            report.TotalProsuto = result.TotalProsuto;
-            report.TotalPotrosenoVaga = MathF.Round(totalVaga, 2);
-            report.TotalPotrosenoProgram = MathF.Round(totalPos, 2);
-
-            await _context.SaveChangesAsync();
-
-            //  OVO JE RESPONSE
-            return new TotalPotrosnjaDto
-            {
-                IdNaloga = idNaloga,
-                TotalVagaPotrosnja = MathF.Round(totalVaga, 2),
-                TotalPosPotrosnja = MathF.Round(totalPos, 2)
-            };
-        }
+       
+       
 
 
         //CITANJE
@@ -419,7 +402,26 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.DailyReports
                 }
             }
 
+            var brojTocilica = await _context.Beers.AsNoTracking()
+     .ToDictionaryAsync(b => b.Id, b => b.BrojTocilica);
+
+            var tapInfo = await _taps.GetForEntryAsync(idNaloga, report.Datum, brojTocilica);
+
+            foreach (var d in result)
+            {
+                d.BrojTocilica = brojTocilica.TryGetValue(d.IdPiva, out var n) ? n : 1;
+
+                if (tapInfo.TryGetValue(d.IdPiva, out var taps))
+                {
+                    if (taps.Any(t => t.Start.HasValue))
+                        d.PrevVaga = taps.Where(t => t.Start.HasValue).Sum(t => t.Start!.Value);
+
+                    if (taps.Count > 1) d.PrevTocilice = taps;
+                }
+            }
+
             return result;
+
         }
 
 
@@ -480,37 +482,28 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.DailyReports
                 };
             }
 
-            // 5) ids u periodu od do
-            var ids = await _context.DailyReports
+            // 5) Zbirovi za period jednim upitom (TAB2 već čuva totale svakog dana)
+            var rows = await _context.DailyReports
+                .AsNoTracking()
                 .Where(r => r.Datum >= from && r.Datum <= to.Value)
-                .Select(r => r.IdNaloga)
+                .Select(r => new
+                {
+                    r.TotalPotrosenoVaga,
+                    r.TotalPotrosenoProgram,
+                    r.IzmerenoProsuto
+                })
                 .ToListAsync();
-
-            // 6) Otpis (rucno prosuto) u periodu
-            var totalOtpis = await _context.DailyReports
-                .Where(r => r.Datum >= from && r.Datum <= to.Value)
-                .SumAsync(r => (float?)r.IzmerenoProsuto) ?? 0f;
-
-            // 7) saberi vaga/pos potrošnju po danima, imam tu metodu
-            float totalVaga = 0f;
-            float totalPos = 0f;
-
-            foreach (var dayIdNaloga in ids)
-            {
-                var (_, dayVaga, dayPos) = await _prosutoService.CalcProsutoForPotrosnjaVagaAndPos(dayIdNaloga);
-                totalVaga += dayVaga;
-                totalPos += dayPos;
-            }
 
             return new PotrosnjaSinceLastInventoryDto
             {
                 From = from,
                 To = to.Value,
-                TotalVagaFromInventoryPotrosnja = totalVaga,
-                TotalPosFromInventoryPotrosnja = totalPos,
-                TotalFromInventoryProsuto = totalOtpis
-                // TotalFromInventoryProsutoPoApp computed u DTO (POS - VAGA) razlika ->  manjak
+                TotalVagaFromInventoryPotrosnja = rows.Sum(x => x.TotalPotrosenoVaga),
+                TotalPosFromInventoryPotrosnja = rows.Sum(x => x.TotalPotrosenoProgram),
+                TotalFromInventoryProsuto = rows.Sum(x => x.IzmerenoProsuto)
+                // TotalFromInventoryProsutoPoApp se računa u DTO (POS - VAGA)
             };
+
         }
 
         public async Task<object> CreateInventoryDate([FromBody] CreateInventoryResetDto dto)

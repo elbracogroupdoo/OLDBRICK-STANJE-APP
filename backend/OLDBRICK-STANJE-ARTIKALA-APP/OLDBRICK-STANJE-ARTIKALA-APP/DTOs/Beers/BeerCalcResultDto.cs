@@ -17,6 +17,10 @@
 
         public string TipMerenja { get; set; }
         public bool IsActive { get; set; }
+        public int BrojTocilica { get; set; } = 1;
+        public List<TapDto> Tocilice { get; set; } = new();
+                public float DodataKolicina { get; set; }
+
 
     }
 }

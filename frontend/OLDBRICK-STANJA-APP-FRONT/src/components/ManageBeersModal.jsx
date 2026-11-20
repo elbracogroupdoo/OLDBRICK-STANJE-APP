@@ -1,21 +1,40 @@
 import { useEffect, useState } from "react";
-import { getAllArticles, updateBeerActiveStates } from "../api/helpers";
+import {
+  getAllArticles,
+  updateBeerActiveStates,
+  updateBeerBrojTocilica,
+  deleteBeer,
+} from "../api/helpers";
+
+const MAX_TOCILICA = 8;
+
+function serverMessage(err, fallback) {
+  const data = err?.response?.data;
+  return typeof data === "string" && data.trim() ? data : fallback;
+}
 
 export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
   const [beers, setBeers] = useState([]);
+  const [initialTaps, setInitialTaps] = useState({}); // { [id]: brojTocilica }
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [deleteError, setDeleteError] = useState(null); // { id, message }
 
   useEffect(() => {
     if (!isOpen) return;
 
     setLoading(true);
+    setError("");
 
     getAllArticles()
       .then((res) => {
         setBeers(res);
+        setInitialTaps(
+          Object.fromEntries(res.map((b) => [b.id, b.brojTocilica ?? 1])),
+        );
       })
       .catch((err) => {
         console.error(err);
@@ -33,11 +52,62 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
     );
   }
 
+  function handleChangeTaps(id, delta) {
+    setBeers((prev) =>
+      prev.map((beer) => {
+        if (beer.id !== id) return beer;
+        const next = Math.min(
+          MAX_TOCILICA,
+          Math.max(1, (beer.brojTocilica ?? 1) + delta),
+        );
+        return { ...beer, brojTocilica: next };
+      }),
+    );
+  }
+
+  async function handleDelete(beer) {
+    const ok = window.confirm(
+      `Obrisati pivo "${beer.nazivPiva}"? Ovo se ne može poništiti.`,
+    );
+    if (!ok) return;
+
+    try {
+      setDeletingId(beer.id);
+      setError("");
+      setDeleteError(null);
+
+      await deleteBeer(beer.id);
+
+      setBeers((prev) => prev.filter((b) => b.id !== beer.id));
+      onSaved?.();
+    } catch (err) {
+      console.error(err);
+      setDeleteError({
+        id: beer.id,
+        message: serverMessage(err, "Greška pri brisanju piva."),
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   async function handleSave() {
     try {
       setSaving(true);
       setError("");
 
+      // 1) broj tocilica (samo za ona piva gde je menjan)
+      const changedTaps = beers.filter(
+        (b) =>
+          initialTaps[b.id] !== undefined &&
+          initialTaps[b.id] !== (b.brojTocilica ?? 1),
+      );
+
+      for (const b of changedTaps) {
+        await updateBeerBrojTocilica(b.id, b.brojTocilica ?? 1);
+      }
+
+      // 2) aktivno / neaktivno
       const payload = {
         beers: beers.map((beer) => ({
           id: beer.id,
@@ -55,7 +125,7 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
       onClose();
     } catch (err) {
       console.error(err);
-      setError("Greška pri čuvanju statusa piva.");
+      setError(serverMessage(err, "Greška pri čuvanju izmena."));
     } finally {
       setSaving(false);
     }
@@ -92,37 +162,95 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
           <div className="text-white/60 text-sm">Učitavam piva…</div>
         ) : (
           <div className="space-y-3">
-            {beers.map((beer) => (
-              <div
-                key={beer.id}
-                className="flex items-center justify-between rounded-lg border border-white/10 px-4 py-3"
-              >
-                {/* LEVA STRANA */}
-                <div className="flex flex-col items-start">
-                  <div className="text-white font-medium">{beer.nazivPiva}</div>
-                  <div className="text-sm text-white/50">
-                    {beer.tipMerenja === "Kesa"
-                      ? "BROJAČ"
-                      : beer.tipMerenja === "Bure"
-                        ? "VAGA"
-                        : beer.tipMerenja === "Kafa"
-                          ? "KAFA"
-                          : beer.tipMerenja}
-                  </div>
-                </div>
+            {beers.map((beer) => {
+              const isKesa = (beer.tipMerenja || "").toLowerCase() === "kesa";
+              const taps = beer.brojTocilica ?? 1;
+              const tapsIncreased = taps > (initialTaps[beer.id] ?? 1);
 
-                {/* DESNA STRANA */}
-                <label className="flex items-center gap-2 text-sm text-white/80">
-                  <input
-                    type="checkbox"
-                    checked={beer.isActive}
-                    onChange={() => handleToggleBeer(beer.id)}
-                    className="h-4 w-4 accent-yellow-400"
-                  />
-                  Aktivno
-                </label>
-              </div>
-            ))}
+              return (
+                <div
+                  key={beer.id}
+                  className="rounded-lg border border-white/10 px-4 py-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    {/* LEVA STRANA */}
+                    <div className="flex flex-col items-start">
+                      <div className="text-white font-medium">
+                        {beer.nazivPiva}
+                      </div>
+                      <div className="text-sm text-white/50">
+                        {isKesa
+                          ? "BROJAČ"
+                          : (beer.tipMerenja || "").toLowerCase() === "bure"
+                            ? "VAGA"
+                            : (beer.tipMerenja || "").toLowerCase() === "kafa"
+                              ? "KAFA"
+                              : beer.tipMerenja}
+                      </div>
+                    </div>
+
+                    {/* DESNA STRANA */}
+                    <div className="flex items-center gap-4">
+                      {isKesa && (
+                        <div className="flex items-center gap-2 text-sm text-white/80">
+                          <span className="text-white/50">Točilice</span>
+                          <button
+                            type="button"
+                            onClick={() => handleChangeTaps(beer.id, -1)}
+                            disabled={taps <= 1 || saving}
+                            className="h-7 w-7 rounded border border-white/20 text-white hover:bg-white/10 disabled:opacity-40"
+                          >
+                            −
+                          </button>
+                          <span className="w-4 text-center font-semibold">
+                            {taps}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleChangeTaps(beer.id, 1)}
+                            disabled={taps >= MAX_TOCILICA || saving}
+                            className="h-7 w-7 rounded border border-white/20 text-white hover:bg-white/10 disabled:opacity-40"
+                          >
+                            +
+                          </button>
+                        </div>
+                      )}
+
+                      <label className="flex items-center gap-2 text-sm text-white/80">
+                        <input
+                          type="checkbox"
+                          checked={beer.isActive}
+                          onChange={() => handleToggleBeer(beer.id)}
+                          className="h-4 w-4 accent-yellow-400"
+                        />
+                        Aktivno
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(beer)}
+                        disabled={saving || deletingId === beer.id}
+                        className="rounded border border-red-500/40 px-2 py-1 text-xs text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
+                      >
+                        {deletingId === beer.id ? "Brišem…" : "Obriši"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {tapsIncreased && (
+                    <div className="mt-2 text-xs text-yellow-300/80">
+                      Za novu točilicu unesi početni brojač kroz "Pranje
+                      točilica", inače se za nju računa potrošnja 0.
+                    </div>
+                  )}
+                  {deleteError?.id === beer.id && (
+                    <div className="mt-2 rounded border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                      {deleteError.message}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
         {error ? (

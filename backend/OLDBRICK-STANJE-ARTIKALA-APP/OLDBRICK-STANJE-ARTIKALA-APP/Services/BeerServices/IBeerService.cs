@@ -13,5 +13,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
         Task SaveDailyBeerShortageAsync(int idNaloga);
         Task<List<BeerShortageSumDto>> GetBeerShortageTotalsSinceLastInventoryAsync(int idNaloga);
         Task UpdateBeerActiveStatesAsync(UpdateBeerActiveStatesRequestDto request);
+        Task SetBrojTocilicaAsync(int id, int brojTocilica);
+        Task DeleteBeerAsync(int id);
+
     }
 }
