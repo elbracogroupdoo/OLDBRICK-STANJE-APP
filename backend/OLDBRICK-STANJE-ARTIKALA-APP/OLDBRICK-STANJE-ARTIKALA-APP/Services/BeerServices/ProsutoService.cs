@@ -595,83 +595,27 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                 .Where(s => s.IdNaloga == idNaloga)
                 .ToListAsync();
 
-            if(currentStates.Count == 0)
+            if (currentStates.Count == 0)
             {
-             throw new ArgumentException("Nema stanja za dati IdNaloga (TAB3 je prazna za taj nalog).");
-
-            
+                throw new ArgumentException("Nema stanja za dati IdNaloga (TAB3 je prazna za taj nalog).");
             }
-            var beerIds = currentStates.Select(x => x.IdPiva).Distinct().ToList();
 
-            var tipByBeerId = await _context.Beers
-                .Where(b => beerIds.Contains(b.Id))
-                .ToDictionaryAsync(b => b.Id, b => b.TipMerenja);
+            // Isti izvor istine kao dnevni total i manjak. Prosuto jednog piva = apsolutna vrednost
+            // NEGATIVNOG odstupanja (vaga > kucano), inace 0.
+            var calc = await GetAllStatesByIdNaloga(idNaloga);
 
-            var prevReport = await _context.DailyReports
-                .Where(r => r.IdNaloga < idNaloga)
-                .OrderByDescending(r => r.IdNaloga)
-                .FirstOrDefaultAsync();
+            var odstupanjeByBeer = calc.Items
+                .GroupBy(i => i.IdPiva)
+                .ToDictionary(g => g.Key, g => g.First().Odstupanje);
 
-            Dictionary<int, DailyBeerState> prevByBeerId = new();
-
-            if(prevReport != null)
-            {
-                var prevStates = await _context.DailyBeerStates
-                    .Where(s => s.IdNaloga == prevReport.IdNaloga)
-                    .ToListAsync();
-
-                prevByBeerId = prevStates.GroupBy(x => x.IdPiva)
-                    .ToDictionary(g => g.Key, g => g.First());
-                    
-            }
-            
             foreach (var cur in currentStates)
             {
-                float endVaga = cur.Izmereno;
-                float endPos = cur.StanjeUProgramu;
-
-                float startVaga = prevByBeerId.TryGetValue(cur.IdPiva, out var prev) ? prev.Izmereno : endVaga;
-                float startPos = prevByBeerId.TryGetValue(cur.IdPiva, out var prev2) ? prev2.StanjeUProgramu : endPos;
-
-                if (!tipByBeerId.TryGetValue(cur.IdPiva, out var tipRaw))
-                    throw new ArgumentException($"Pivo sa ID {cur.IdPiva} ne postoji u TAB1.");
-
-                var tip = tipRaw?.Trim().ToLowerInvariant();
-
-                float vagaPotrosnja;
-                float posPotrosnja;
-                // NAPOMENA:
-                // - kod "bure": Izmereno predstavlja kolicinu koja OPADA (vaga)
-                // - kod "kesa": Izmereno predstavlja BROJAC (kumulativno raste)
-                //   zato se SAMO za kesa obrce proracun vagaPotrosnje,
-                //   dok POS logika (startPos - endPos) ostaje ista
-                // koristim vrednost za svako pivo a to je tipMerenja i na osnovu toga znam 
-                // koja logika gde ide za proracun!
-                if (tip == "bure")
-                {
-                    vagaPotrosnja = startVaga - endVaga;
-                    posPotrosnja = startPos - endPos;
-                }
-                else if (tip == "kafa")
-                {
-                    vagaPotrosnja = startVaga - endVaga;
-                    posPotrosnja = startPos - endPos;
-                }
-                else if (tip == "kesa")
-                {
-                    vagaPotrosnja = endVaga - startVaga;
-                    posPotrosnja = startPos - endPos;
-                }
-                else
-                {
-                    throw new ArgumentException($"Nepoznat tip merenja: '{tipRaw}' za pivo ID {cur.IdPiva}");
-                }
-
-                var odstupanje = posPotrosnja - vagaPotrosnja;
-
-                // Prosuto = samo kad je negativno odstupanje (izlaz > kucano)
-                cur.ProsutoJednogPiva = odstupanje < 0 ? Math.Abs(odstupanje) : 0;
+                var odstupanje = odstupanjeByBeer.TryGetValue(cur.IdPiva, out var o) ? o : 0f;
+                cur.ProsutoJednogPiva = odstupanje < 0
+                    ? MathF.Round(-odstupanje, 2, MidpointRounding.AwayFromZero)
+                    : 0f;
             }
+
             await _context.SaveChangesAsync();
             return currentStates;
         }

@@ -53,7 +53,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
         }
 
         // 003 #4: ProsutoJednogPiva mora da koristi istu logiku starta kao CalculateAndSaveAsync.
-        [Fact(Skip = SkipReason)]
+        [Fact]
         public async Task Nalaz4_prosuto_jednog_piva_uzima_u_obzir_dopunu()
         {
             using var env = new TestEnv();
