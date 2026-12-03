@@ -37,7 +37,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
             Beers = new BeerService(Ctx, Prosuto);
             Reports = new DailyReportService(Ctx, Prosuto, Taps);
             States = new DailyBeerStateService(Ctx, Prosuto, Reports, Beers);
-            Restocks = new RestockService(Ctx);
+            Restocks = new RestockService(Ctx, Prosuto, Beers, Reports);
         }
 
         // Rastuce vreme da sortiranja po CreatedAt/UpdatedAt budu deterministicka.

@@ -72,7 +72,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
         }
 
         // 003 #6: brisanje dopune mora da preracuna dan.
-        [Fact(Skip = SkipReason)]
+        [Fact]
         public async Task Nalaz6_brisanje_dopune_preracunava_total_prosuto()
         {
             using var env = new TestEnv();

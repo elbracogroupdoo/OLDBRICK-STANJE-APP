@@ -1,16 +1,24 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using OLDBRICK_STANJE_ARTIKALA_APP.Data;
 using OLDBRICK_STANJE_ARTIKALA_APP.DTOs.DailyReports;
+using OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices;
 
 namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.DailyReports
 {
     public class RestockService : IRestockService
     {
         private readonly AppDbContext _context;
+        private readonly IProsutoService _prosutoService;
+        private readonly IBeerService _beerService;
+        private readonly IDailyReportService _dailyReportService;
 
-        public RestockService(AppDbContext context)
+        public RestockService(AppDbContext context, IProsutoService prosutoService,
+            IBeerService beerService, IDailyReportService dailyReportService)
         {
             _context = context;
+            _prosutoService = prosutoService;
+            _beerService = beerService;
+            _dailyReportService = dailyReportService;
         }
 
         public async Task<List<RestockForReportDto>> GetRestocksForNalogAsync(int idNaloga)
@@ -90,9 +98,25 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.DailyReports
 
             snapshot.UpdatedAt = DateTime.UtcNow;
 
+            var idNaloga = restock.IdNaloga;
+
             _context.Restocks.Remove(restock);
 
             await _context.SaveChangesAsync();
+
+            // Start dana se promenio (dopuna je skinuta) -> preracunaj prosuto i manjak SAMO za taj dan.
+            // Naredni dani se ne preracunavaju: njihov start dolazi iz kraja ovog dana, koji se ne menja,
+            // pa se sacuvani podaci kasnijih dana ne dira.
+            var hasStates = await _context.DailyBeerStates
+                .AnyAsync(s => s.IdNaloga == idNaloga);
+
+            if (hasStates)
+            {
+                await _dailyReportService.RecalculateProsutoJednogPivaAsync(idNaloga);
+                await _prosutoService.CalculateAndSaveAsync(idNaloga);
+                await _beerService.SaveDailyBeerShortageAsync(idNaloga);
+            }
+
             await tx.CommitAsync();
 
             return true;

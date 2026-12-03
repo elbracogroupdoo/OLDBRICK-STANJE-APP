@@ -11,7 +11,8 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 ## Testovi
 - [x] **[test]** Test infrastruktura (xUnit + EF InMemory) i testovi za nalaze iz 003 — [004](004-test-infrastructure.md). 18 zelenih, 4 preskočena (nalazi 1, 3, 4, 6).
 - [x] **[bug]** Nalaz #1 iz [003](003-business-logic-audit.md) — [005](005-fix-carried-values.md).
-- [ ] **[bug]** Popraviti preostale nalaze 6, 3, 4 iz [003](003-business-logic-audit.md) (skidati `Skip` sa testova u `KnownFindingsTests.cs`). Frontend testovi (Vitest) još ne postoje.
+- [x] **[bug]** Nalaz #6 iz [003](003-business-logic-audit.md) — [006](006-fix-restock-delete-recalc.md).
+- [ ] **[bug]** Popraviti preostale nalaze 3, 4 iz [003](003-business-logic-audit.md) (skidati `Skip` sa testova u `KnownFindingsTests.cs`). Frontend testovi (Vitest) još ne postoje.
 - [x] **[chore]** Analiza poslovne logike — [003](003-business-logic-audit.md). Sledeće: testovi za nalaze 1, 3, 4, 6, pa popravke.
 - [ ] **[test]** Postaviti test infrastrukturu: backend (xUnit + EF InMemory/Testcontainers na DEV) i frontend (Vitest + Testing Library).
 - [ ] **[test]** Pokriti poslovnu logiku: prosuto, potrošnja, cleaning override, restock recalculation, multi-tap kese.
