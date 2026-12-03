@@ -9,6 +9,9 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [ ] **[chore]** Podesiti da `appsettings.json` ne nosi PROD kredencijale (env varijable na hostingu), da lokalni run ne može slučajno da pogodi PROD.
 
 ## Testovi
+- [x] **[test]** Test infrastruktura (xUnit + EF InMemory) i testovi za nalaze iz 003 — [004](004-test-infrastructure.md). 18 zelenih, 4 preskočena (nalazi 1, 3, 4, 6).
+- [ ] **[bug]** Popraviti nalaze 1, 3, 4, 6 iz [003](003-business-logic-audit.md) (skidati `Skip` sa testova u `KnownFindingsTests.cs`). Frontend testovi (Vitest) još ne postoje.
+- [x] **[chore]** Analiza poslovne logike — [003](003-business-logic-audit.md). Sledeće: testovi za nalaze 1, 3, 4, 6, pa popravke.
 - [ ] **[test]** Postaviti test infrastrukturu: backend (xUnit + EF InMemory/Testcontainers na DEV) i frontend (Vitest + Testing Library).
 - [ ] **[test]** Pokriti poslovnu logiku: prosuto, potrošnja, cleaning override, restock recalculation, multi-tap kese.
 
