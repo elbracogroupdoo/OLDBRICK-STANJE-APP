@@ -8,9 +8,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
     /// </summary>
     public class KnownFindingsTests
     {
-        // Potvrdjeno pokretanjem: svi ovi testovi trenutno PADAJU (nalazi iz audita su stvarni).
-        // Skinuti Skip kad se nalaz popravi (taskovi 005+).
-        private const string SkipReason = "Poznat nalaz iz tasks/003 - ceka popravku (task 005+)";
+        // Svi nalozi iz tasks/003 (#1, #3, #4, #6) su popravljeni (taskovi 005-008); ovi testovi su
+        // pre popravki potvrdjeno padali, a sada su zeleni i cuvaju ispravno ponasanje.
 
         private static void Eq(float expected, float actual) => Assert.Equal(expected, actual, 2);
 
@@ -34,7 +33,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
         }
 
         // 003 #3: za popis vazi "poslednji popis pre tog dana", i kad nalog za juce ne postoji.
-        [Fact(Skip = SkipReason)]
+        [Fact]
         public async Task Nalaz3_rupa_u_datumima_obe_putanje_koriste_isti_start_iz_popisa()
         {
             using var env = new TestEnv();

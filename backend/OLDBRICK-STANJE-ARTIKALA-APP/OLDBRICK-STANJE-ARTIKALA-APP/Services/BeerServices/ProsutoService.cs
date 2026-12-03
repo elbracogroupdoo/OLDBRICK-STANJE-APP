@@ -362,12 +362,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                 .Select(g => new { IdPiva = g.Key, Total = g.Sum(x => x.Quantity) })
                 .ToDictionaryAsync(x => x.IdPiva, x => x.Total);
 
-            // KLJUCNA PROMENA:
-            // Popis vazi kao baseline samo ako je bio PRE tog dana (ne na isti dan).
-            var yesterday = reportDate.AddDays(-1);
-
-            var yStartUtc = new DateTime(yesterday.Year, yesterday.Month, yesterday.Day, 0, 0, 0, DateTimeKind.Utc);
-            var yEndUtc = yStartUtc.AddDays(1);
+            // Popis vazi kao baseline po istom pravilu kao u dnevnom racunu (vidi FindBaselineResetAsync).
 
             var cleaningRows = await _context.DailyCleaningSnapshots
                         .AsNoTracking()
@@ -398,12 +393,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
 
 
-            var lastRestart = await _context.InventoryResets
-                .AsNoTracking()
-                .Where(x => x.DatumPopisa >= yStartUtc && x.DatumPopisa < yEndUtc)
-                .OrderByDescending(x => x.DatumPopisa)
-                .ThenByDescending(x => x.Id)
-                .FirstOrDefaultAsync();
+            var lastRestart = await FindBaselineResetAsync(reportDate);
 
             Dictionary<int, (float VagaStart, float PosStart)> resetMap = new();
 
@@ -552,6 +542,34 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
 
 
+        // Popis koji vazi kao baseline za dan: isto pravilo kao u CalculateAndSaveAsync.
+        // Uzima se poslednji popis PRE tog dana (ne samo kalendarsko juce), ali samo ako je prethodni
+        // nalog na dan popisa ili pre njega. Ako postoji noviji prethodni nalog, njegov kraj dana je start.
+        private async Task<InventoryReset?> FindBaselineResetAsync(DateOnly reportDate)
+        {
+            var lastReset = await _context.InventoryResets
+                .AsNoTracking()
+                .Where(r => DateOnly.FromDateTime(r.DatumPopisa.Date) < reportDate)
+                .OrderByDescending(r => r.DatumPopisa)
+                .ThenByDescending(r => r.Id)
+                .FirstOrDefaultAsync();
+
+            if (lastReset == null) return null;
+
+            var resetDate = DateOnly.FromDateTime(lastReset.DatumPopisa.Date);
+
+            var prevDate = await _context.DailyReports
+                .AsNoTracking()
+                .Where(r => r.Datum < reportDate)
+                .OrderByDescending(r => r.Datum)
+                .Select(r => (DateOnly?)r.Datum)
+                .FirstOrDefaultAsync();
+
+            if (prevDate != null && prevDate.Value > resetDate) return null;
+
+            return lastReset;
+        }
+
         private static List<TapDto> BuildTaps(Dictionary<int, TapBaselineResult> info, int idPiva, int brojTocilica)
         {
             var taps = info.TryGetValue(idPiva, out var r) ? r.Taps.ToList() : new List<TapDto>();
@@ -675,10 +693,6 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
             // =========================
             var reportDate = report.Datum; // DateOnly
 
-            var yesterday = reportDate.AddDays(-1);
-
-            var yStartUtc = new DateTime(yesterday.Year, yesterday.Month, yesterday.Day, 0, 0, 0, DateTimeKind.Utc);
-            var yEndUtc = yStartUtc.AddDays(1);
 
             var cleaningRows = await _context.DailyCleaningSnapshots
                     .AsNoTracking()
@@ -698,12 +712,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                     g => g.OrderByDescending(z => z.Id).First().BrojacStartAfterCleaning
                 );
 
-            var lastRestart = await _context.InventoryResets
-                .AsNoTracking()
-                .Where(x => x.DatumPopisa >= yStartUtc && x.DatumPopisa < yEndUtc)
-                .OrderByDescending(x => x.DatumPopisa)
-                .ThenByDescending(x => x.Id)
-                .FirstOrDefaultAsync();
+            var lastRestart = await FindBaselineResetAsync(reportDate);
 
             Dictionary<int, (float VagaStart, float PosStart)> resetMap = new();
 
