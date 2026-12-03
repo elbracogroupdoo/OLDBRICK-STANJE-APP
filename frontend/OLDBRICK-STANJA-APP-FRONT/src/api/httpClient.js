@@ -10,7 +10,7 @@ httpClient.interceptors.request.use(
         var token = getToken();
 
         if(token){
-            config.headers.Authorization = "Bearer" + token;
+            config.headers.Authorization = "Bearer " + token;
         }
 
         return config;

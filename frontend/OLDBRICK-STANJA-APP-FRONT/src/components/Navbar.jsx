@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useLocation } from "react-router-dom";
+import { LogIn, LogOut } from "lucide-react";
+import ThemeToggle from "./ThemeToggle.jsx";
 
 function Navbar() {
-  const [open, setOpen] = useState(false);
   const navigate = useNavigate();
 
   const [hasToken, setHasToken] = useState(
@@ -35,11 +36,6 @@ function Navbar() {
     window.dispatchEvent(new Event("auth-changed"));
     navigate("/login");
   };
-
-  useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    return () => (document.body.style.overflow = "");
-  }, [open]);
 
   return (
     <header className="fixed top-0 left-0 w-full z-50 bg-[#2A2F36] border-b border-white/10 text-white">
@@ -89,8 +85,10 @@ function Navbar() {
               ].join(" ")
             }
           >
-            Pogledaj sve
+            Analitika
           </NavLink>
+
+          <ThemeToggle />
 
           {/* AUTH */}
           <button
@@ -107,120 +105,20 @@ function Navbar() {
           </button>
         </div>
 
-        {/* Mobile hamburger */}
-        <button
-          type="button"
-          className="md:hidden rounded-lg p-2 hover:bg-white/10 cursor-pointer"
-          aria-label="Open menu"
-          aria-expanded={open}
-          onClick={() => setOpen(true)}
-        >
-          <span className="block h-0.5 w-6 bg-white/90 mb-1.5"></span>
-          <span className="block h-0.5 w-6 bg-white/90 mb-1.5"></span>
-          <span className="block h-0.5 w-6 bg-white/90"></span>
-        </button>
+        {/* Mobile: prijava/odjava (navigacija je u donjem meniju) */}
+        <div className="flex items-center gap-1 md:hidden">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="rounded-lg p-2 text-white/80 hover:bg-white/10 cursor-pointer"
+            aria-label={hasToken ? "Odjavi se" : "Prijavljivanje"}
+            onClick={handleAuthClick}
+          >
+            {hasToken ? <LogOut size={20} /> : <LogIn size={20} />}
+          </button>
+        </div>
       </nav>
 
-      {/* Mobile menu */}
-      <div
-        className={[
-          "fixed inset-0  md:hidden",
-          open ? "pointer-events-auto" : "pointer-events-none",
-        ].join(" ")}
-      >
-        {/* Backdrop */}
-        <div
-          className={[
-            "absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300",
-            open ? "opacity-100" : "opacity-0",
-          ].join(" ")}
-          onClick={() => setOpen(false)}
-        />
-
-        {/* Slide-down panel */}
-        <div
-          className={[
-            "absolute left-0 top-0 w-full bg-[#2A2F36] shadow-2xl border-b border-white/10",
-            "transition-transform duration-300 ease-out",
-            open ? "translate-y-0" : "-translate-y-full",
-          ].join(" ")}
-        >
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-white">
-            <span className="font-semibold text-[#FACC15]">Meni</span>
-            <button
-              onClick={() => setOpen(false)}
-              className="rounded-lg p-2 hover:bg-white/10 cursor-pointer"
-            >
-              ✕
-            </button>
-          </div>
-
-          {/* Links */}
-          <div className="flex flex-col p-4 gap-2">
-            <NavLink
-              to="/"
-              onClick={() => setOpen(false)}
-              className={({ isActive }) =>
-                [
-                  "rounded-xl px-4 py-4 text-base transition hover:bg-white/10",
-                  isActive
-                    ? "bg-white/10 text-[#FACC15] font-medium"
-                    : "text-white/80",
-                ].join(" ")
-              }
-            >
-              Početna
-            </NavLink>
-
-            <NavLink
-              to="/daily-reports"
-              onClick={() => setOpen(false)}
-              className={({ isActive }) =>
-                [
-                  "rounded-xl px-4 py-4 text-base transition hover:bg-white/10",
-                  isActive
-                    ? "bg-white/10 text-[#FACC15] font-medium"
-                    : "text-white/80",
-                ].join(" ")
-              }
-            >
-              Unesi stanje
-            </NavLink>
-
-            <NavLink
-              to="/all-reports"
-              onClick={() => setOpen(false)}
-              className={({ isActive }) =>
-                [
-                  "rounded-xl px-4 py-4 text-base transition hover:bg-white/10",
-                  isActive
-                    ? "bg-white/10 text-[#FACC15] font-medium"
-                    : "text-white/80",
-                ].join(" ")
-              }
-            >
-              Pogledaj sve
-            </NavLink>
-
-            {/* AUTH */}
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                handleAuthClick();
-              }}
-              className={[
-                "rounded-xl px-4 py-4 text-base transition hover:bg-white/10 cursor-pointer",
-                isAuthActive
-                  ? "bg-white/10 text-[#FACC15] font-medium"
-                  : "text-white/80",
-              ].join(" ")}
-            >
-              {hasToken ? "Odjavi se" : "Prijavljivanje"}
-            </button>
-          </div>
-        </div>
-      </div>
     </header>
   );
 }

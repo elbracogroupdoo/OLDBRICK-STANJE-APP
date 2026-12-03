@@ -362,12 +362,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                 .Select(g => new { IdPiva = g.Key, Total = g.Sum(x => x.Quantity) })
                 .ToDictionaryAsync(x => x.IdPiva, x => x.Total);
 
-            // KLJUCNA PROMENA:
-            // Popis vazi kao baseline samo ako je bio PRE tog dana (ne na isti dan).
-            var yesterday = reportDate.AddDays(-1);
-
-            var yStartUtc = new DateTime(yesterday.Year, yesterday.Month, yesterday.Day, 0, 0, 0, DateTimeKind.Utc);
-            var yEndUtc = yStartUtc.AddDays(1);
+            // Popis vazi kao baseline po istom pravilu kao u dnevnom racunu (vidi FindBaselineResetAsync).
 
             var cleaningRows = await _context.DailyCleaningSnapshots
                         .AsNoTracking()
@@ -398,12 +393,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
 
 
-            var lastRestart = await _context.InventoryResets
-                .AsNoTracking()
-                .Where(x => x.DatumPopisa >= yStartUtc && x.DatumPopisa < yEndUtc)
-                .OrderByDescending(x => x.DatumPopisa)
-                .ThenByDescending(x => x.Id)
-                .FirstOrDefaultAsync();
+            var lastRestart = await FindBaselineResetAsync(reportDate);
 
             Dictionary<int, (float VagaStart, float PosStart)> resetMap = new();
 
@@ -552,6 +542,34 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
 
 
+        // Popis koji vazi kao baseline za dan: isto pravilo kao u CalculateAndSaveAsync.
+        // Uzima se poslednji popis PRE tog dana (ne samo kalendarsko juce), ali samo ako je prethodni
+        // nalog na dan popisa ili pre njega. Ako postoji noviji prethodni nalog, njegov kraj dana je start.
+        private async Task<InventoryReset?> FindBaselineResetAsync(DateOnly reportDate)
+        {
+            var lastReset = await _context.InventoryResets
+                .AsNoTracking()
+                .Where(r => DateOnly.FromDateTime(r.DatumPopisa.Date) < reportDate)
+                .OrderByDescending(r => r.DatumPopisa)
+                .ThenByDescending(r => r.Id)
+                .FirstOrDefaultAsync();
+
+            if (lastReset == null) return null;
+
+            var resetDate = DateOnly.FromDateTime(lastReset.DatumPopisa.Date);
+
+            var prevDate = await _context.DailyReports
+                .AsNoTracking()
+                .Where(r => r.Datum < reportDate)
+                .OrderByDescending(r => r.Datum)
+                .Select(r => (DateOnly?)r.Datum)
+                .FirstOrDefaultAsync();
+
+            if (prevDate != null && prevDate.Value > resetDate) return null;
+
+            return lastReset;
+        }
+
         private static List<TapDto> BuildTaps(Dictionary<int, TapBaselineResult> info, int idPiva, int brojTocilica)
         {
             var taps = info.TryGetValue(idPiva, out var r) ? r.Taps.ToList() : new List<TapDto>();
@@ -595,83 +613,27 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                 .Where(s => s.IdNaloga == idNaloga)
                 .ToListAsync();
 
-            if(currentStates.Count == 0)
+            if (currentStates.Count == 0)
             {
-             throw new ArgumentException("Nema stanja za dati IdNaloga (TAB3 je prazna za taj nalog).");
-
-            
+                throw new ArgumentException("Nema stanja za dati IdNaloga (TAB3 je prazna za taj nalog).");
             }
-            var beerIds = currentStates.Select(x => x.IdPiva).Distinct().ToList();
 
-            var tipByBeerId = await _context.Beers
-                .Where(b => beerIds.Contains(b.Id))
-                .ToDictionaryAsync(b => b.Id, b => b.TipMerenja);
+            // Isti izvor istine kao dnevni total i manjak. Prosuto jednog piva = apsolutna vrednost
+            // NEGATIVNOG odstupanja (vaga > kucano), inace 0.
+            var calc = await GetAllStatesByIdNaloga(idNaloga);
 
-            var prevReport = await _context.DailyReports
-                .Where(r => r.IdNaloga < idNaloga)
-                .OrderByDescending(r => r.IdNaloga)
-                .FirstOrDefaultAsync();
+            var odstupanjeByBeer = calc.Items
+                .GroupBy(i => i.IdPiva)
+                .ToDictionary(g => g.Key, g => g.First().Odstupanje);
 
-            Dictionary<int, DailyBeerState> prevByBeerId = new();
-
-            if(prevReport != null)
-            {
-                var prevStates = await _context.DailyBeerStates
-                    .Where(s => s.IdNaloga == prevReport.IdNaloga)
-                    .ToListAsync();
-
-                prevByBeerId = prevStates.GroupBy(x => x.IdPiva)
-                    .ToDictionary(g => g.Key, g => g.First());
-                    
-            }
-            
             foreach (var cur in currentStates)
             {
-                float endVaga = cur.Izmereno;
-                float endPos = cur.StanjeUProgramu;
-
-                float startVaga = prevByBeerId.TryGetValue(cur.IdPiva, out var prev) ? prev.Izmereno : endVaga;
-                float startPos = prevByBeerId.TryGetValue(cur.IdPiva, out var prev2) ? prev2.StanjeUProgramu : endPos;
-
-                if (!tipByBeerId.TryGetValue(cur.IdPiva, out var tipRaw))
-                    throw new ArgumentException($"Pivo sa ID {cur.IdPiva} ne postoji u TAB1.");
-
-                var tip = tipRaw?.Trim().ToLowerInvariant();
-
-                float vagaPotrosnja;
-                float posPotrosnja;
-                // NAPOMENA:
-                // - kod "bure": Izmereno predstavlja kolicinu koja OPADA (vaga)
-                // - kod "kesa": Izmereno predstavlja BROJAC (kumulativno raste)
-                //   zato se SAMO za kesa obrce proracun vagaPotrosnje,
-                //   dok POS logika (startPos - endPos) ostaje ista
-                // koristim vrednost za svako pivo a to je tipMerenja i na osnovu toga znam 
-                // koja logika gde ide za proracun!
-                if (tip == "bure")
-                {
-                    vagaPotrosnja = startVaga - endVaga;
-                    posPotrosnja = startPos - endPos;
-                }
-                else if (tip == "kafa")
-                {
-                    vagaPotrosnja = startVaga - endVaga;
-                    posPotrosnja = startPos - endPos;
-                }
-                else if (tip == "kesa")
-                {
-                    vagaPotrosnja = endVaga - startVaga;
-                    posPotrosnja = startPos - endPos;
-                }
-                else
-                {
-                    throw new ArgumentException($"Nepoznat tip merenja: '{tipRaw}' za pivo ID {cur.IdPiva}");
-                }
-
-                var odstupanje = posPotrosnja - vagaPotrosnja;
-
-                // Prosuto = samo kad je negativno odstupanje (izlaz > kucano)
-                cur.ProsutoJednogPiva = odstupanje < 0 ? Math.Abs(odstupanje) : 0;
+                var odstupanje = odstupanjeByBeer.TryGetValue(cur.IdPiva, out var o) ? o : 0f;
+                cur.ProsutoJednogPiva = odstupanje < 0
+                    ? MathF.Round(-odstupanje, 2, MidpointRounding.AwayFromZero)
+                    : 0f;
             }
+
             await _context.SaveChangesAsync();
             return currentStates;
         }
@@ -731,10 +693,6 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
             // =========================
             var reportDate = report.Datum; // DateOnly
 
-            var yesterday = reportDate.AddDays(-1);
-
-            var yStartUtc = new DateTime(yesterday.Year, yesterday.Month, yesterday.Day, 0, 0, 0, DateTimeKind.Utc);
-            var yEndUtc = yStartUtc.AddDays(1);
 
             var cleaningRows = await _context.DailyCleaningSnapshots
                     .AsNoTracking()
@@ -754,12 +712,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
                     g => g.OrderByDescending(z => z.Id).First().BrojacStartAfterCleaning
                 );
 
-            var lastRestart = await _context.InventoryResets
-                .AsNoTracking()
-                .Where(x => x.DatumPopisa >= yStartUtc && x.DatumPopisa < yEndUtc)
-                .OrderByDescending(x => x.DatumPopisa)
-                .ThenByDescending(x => x.Id)
-                .FirstOrDefaultAsync();
+            var lastRestart = await FindBaselineResetAsync(reportDate);
 
             Dictionary<int, (float VagaStart, float PosStart)> resetMap = new();
 

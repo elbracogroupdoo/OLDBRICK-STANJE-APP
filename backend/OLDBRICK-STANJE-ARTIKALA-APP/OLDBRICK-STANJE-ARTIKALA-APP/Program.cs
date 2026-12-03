@@ -25,8 +25,6 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP
          ?? builder.Configuration["DATABASE_URL"];
 
             Console.WriteLine("=== EFFECTIVE DB SETTINGS (local) ===");
-            Console.WriteLine(cs);
-
 
             try
             {
@@ -82,9 +80,6 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP
             builder.Services.AddDbContext<AppDbContext>(opt =>
                 opt.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-            var connectionstring = builder.Configuration.GetConnectionString("DefaultConnection");
-            Console.WriteLine(">>> DefaultConnection from config: " + connectionstring);
-
             // JWT settings
             var jwtSettings = new JwtSettings();
             builder.Configuration.GetSection("Jwt").Bind(jwtSettings);
@@ -130,6 +125,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP
             builder.Services.AddScoped<IProsutoService, ProsutoService>();
             builder.Services.AddScoped<IRestockService, RestockService>();
             builder.Services.AddScoped<ITapBaselineService, TapBaselineService>();
+            builder.Services.AddScoped<OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics.IAnalyticsService,
+                OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics.AnalyticsService>();
 
 
             // Auth

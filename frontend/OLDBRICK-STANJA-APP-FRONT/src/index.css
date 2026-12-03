@@ -8,3 +8,95 @@ body,
   width: 100%;
   min-height: 100%;
 }
+
+/* =========================================================================
+   SVETLA TEMA  (html[data-theme="light"], vidi src/theme/theme.js)
+
+   Aplikacija je pisana za tamnu pozadinu (text-white, bg-white/5, ring-white/10...).
+   Tailwind te klase gradi preko promenljive --color-white, pa je dovoljno da je u svetloj
+   temi preusmerimo na tamno "mastilo": tekst postaje taman, a prelivi bg-white/N tamni
+   providni slojevi na svetloj pozadini. Fiksne hex boje (pozadine, zuti akcenat)
+   preusmeravamo ispod. Tamna tema se ne dira.
+   ========================================================================= */
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --color-white: #0f172a;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-400: #64748b;
+  --color-gray-200: #374151;
+  --color-gray-300: #4b5563;
+  --color-gray-400: #6b7280;
+}
+
+html[data-theme="light"],
+html[data-theme="light"] body,
+html[data-theme="light"] #root {
+  background-color: #f1f5f9;
+}
+
+/* Pozadine (hex) */
+html[data-theme="light"] .bg-\[\#20242B\] {
+  background-color: #f1f5f9;
+}
+html[data-theme="light"] .bg-\[\#2A2F36\],
+html[data-theme="light"] .bg-\[\#2A2F3A\],
+html[data-theme="light"] .bg-\[\#1f2937\] {
+  background-color: #ffffff;
+}
+html[data-theme="light"] .bg-\[\#2A2F36\]\/95 {
+  background-color: rgb(255 255 255 / 0.95);
+}
+html[data-theme="light"] .bg-\[\#343B49\],
+html[data-theme="light"] .hover\:bg-\[\#343B49\]:hover {
+  background-color: #e2e8f0;
+}
+html[data-theme="light"] .bg-\[\#111827\] {
+  background-color: #f8fafc;
+}
+
+/* Puna bela povrsina ostaje bela (bg-white koristi --color-white, koji je ovde "mastilo") */
+html[data-theme="light"] .bg-white {
+  background-color: #ffffff;
+}
+
+/* Zuti akcenat kao tekst/ikonica: tamniji ton da bude citljiv na svetloj pozadini */
+html[data-theme="light"] .text-\[\#FACC15\] {
+  color: #a16207;
+}
+
+/* Svetle nijanse teksta (pisane za tamnu pozadinu) postaju tamnije na svetloj pozadini */
+html[data-theme="light"] :is(.text-red-200, .text-red-300, .text-red-400, .border-red-400) {
+  color: #b91c1c;
+}
+html[data-theme="light"] :is(.text-green-300, .text-green-400, .text-emerald-200) {
+  color: #15803d;
+}
+html[data-theme="light"] :is(.text-blue-200, .text-blue-300, .text-blue-400) {
+  color: #1d4ed8;
+}
+html[data-theme="light"]
+  :is(
+    .text-yellow-300,
+    .text-yellow-400,
+    .text-amber-200,
+    .text-amber-300,
+    .text-orange-300,
+    .text-yellow-300\/80
+  ) {
+  color: #a16207;
+}
+
+/* Dugmad u punoj boji zadrzavaju beo tekst */
+html[data-theme="light"]
+  :is(
+    [class~="bg-emerald-500"],
+    [class~="bg-emerald-600"],
+    [class~="bg-red-500"],
+    [class~="bg-red-600"],
+    [class~="bg-blue-500"],
+    [class~="bg-blue-600"]
+  ).text-white {
+  color: #ffffff;
+}

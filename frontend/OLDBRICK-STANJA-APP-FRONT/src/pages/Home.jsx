@@ -4,7 +4,7 @@ function Home() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
+    <div className="min-h-[calc(100dvh-5rem)] md:min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-md space-y-3">
         <button
           type="button"
@@ -13,28 +13,12 @@ function Home() {
         >
           UNESI IZVEŠTAJ
         </button>
-
-        <button
-          type="button"
-          onClick={() => navigate("/daybefore-report")}
-          className="w-full rounded-xl px-4 py-3 text-sm font-medium bg-white text-[#2A2F3A] border border-black/10 hover:bg-black/5 transition"
-        >
-          POGLEDAJ PRETHODNI DAN
-        </button>
         <button
           type="button"
           onClick={() => navigate("/all-reports")}
           className="w-full rounded-xl px-4 py-3 text-sm font-medium bg-white text-[#2A2F3A] border border-black/10 hover:bg-black/5 transition"
         >
-          POGLEDAJ SVE
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate("/weekly-reports")}
-          className="w-full rounded-xl px-4 py-3 text-sm font-medium bg-white text-[#2A2F3A] border border-black/10 hover:bg-black/5 transition"
-        >
-          POGLEDAJ ZA VIŠE DANA
+          ANALITIKA
         </button>
       </div>
     </div>
