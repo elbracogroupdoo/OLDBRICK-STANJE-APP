@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using OLDBRICK_STANJE_ARTIKALA_APP.Data;
 using OLDBRICK_STANJE_ARTIKALA_APP.Entities;
+using OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics;
 using OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices;
 using OLDBRICK_STANJE_ARTIKALA_APP.Services.DailyReports;
 
@@ -21,6 +22,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
         public DailyReportService Reports { get; }
         public DailyBeerStateService States { get; }
         public RestockService Restocks { get; }
+        public AnalyticsService Analytics { get; }
 
         private DateTime _clock = new(2025, 1, 1, 8, 0, 0, DateTimeKind.Utc);
 
@@ -38,6 +40,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
             Reports = new DailyReportService(Ctx, Prosuto, Taps);
             States = new DailyBeerStateService(Ctx, Prosuto, Reports, Beers);
             Restocks = new RestockService(Ctx, Prosuto, Beers, Reports);
+            Analytics = new AnalyticsService(Ctx);
         }
 
         // Rastuce vreme da sortiranja po CreatedAt/UpdatedAt budu deterministicka.

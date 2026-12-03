@@ -125,6 +125,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP
             builder.Services.AddScoped<IProsutoService, ProsutoService>();
             builder.Services.AddScoped<IRestockService, RestockService>();
             builder.Services.AddScoped<ITapBaselineService, TapBaselineService>();
+            builder.Services.AddScoped<OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics.IAnalyticsService,
+                OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics.AnalyticsService>();
 
 
             // Auth
