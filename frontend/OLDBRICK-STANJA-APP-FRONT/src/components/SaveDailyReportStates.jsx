@@ -16,6 +16,12 @@ import {
 } from "../api/helpers";
 import ProsutoKantaForm from "./ProsutoKantaForm";
 import AddQuantityBatch from "./AddQuantityBatch";
+import {
+  checkKesaCounter,
+  counterWarningDetails,
+  counterWarningLines,
+  COUNTER_HINT,
+} from "../utils/counterCheck";
 
 function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
   const [items, setItems] = useState([]);
@@ -103,7 +109,38 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     setPrevMap(Object.fromEntries(arr.map((x) => [x.idPiva, x])));
   }
 
+  // Brojac kese manji od jucerasnjeg: pitaj pre cuvanja (verovatno reset/zamena bez "Pranja")
+  function confirmCounterDecreases() {
+    const problems = [];
+    for (const b of displayArticles) {
+      const warnings = checkKesaCounter({
+        isKesa: (b.tipMerenja || "").trim().toLowerCase() === "kesa",
+        tapCount: getTapCount(b),
+        entered: values[b.id],
+        prev: prevMap[b.id],
+      });
+      if (warnings.length > 0) {
+        problems.push(`• ${b.nazivPiva}: ${counterWarningLines(warnings).join("; ")}`);
+      }
+    }
+    if (problems.length === 0) return true;
+
+    const text = [
+      "Brojač je manji od jučerašnjeg:",
+      "",
+      problems.join("\n"),
+      "",
+      COUNTER_HINT,
+      "",
+      "Da li ipak želiš da sačuvaš?",
+    ].join("\n");
+
+    return window.confirm(text);
+  }
+
   async function handleSave() {
+    if (!confirmCounterDecreases()) return;
+
     for (const b of displayArticles) {
       const n = getTapCount(b);
       if (n > 1) {
@@ -242,6 +279,8 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     }
   }
   async function handleUpdateSave() {
+    if (!confirmCounterDecreases()) return;
+
     console.log("[BTN] handleSave CALLED", { idNaloga, mode });
     console.log("[BTN] handleUpdateSave CALLED", { idNaloga, mode });
     console.log("EDIT MODE:", mode);
@@ -559,6 +598,13 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                 const prevTap = (t) =>
                   prev?.prevTocilice?.find((x) => x.tocilica === t)?.start;
 
+                const counterWarnings = checkKesaCounter({
+                  isKesa,
+                  tapCount,
+                  entered: values[b.id],
+                  prev,
+                });
+
                 return (
                   <div
                     key={b.id}
@@ -656,6 +702,23 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                         }`}
                       />
                     </div>
+
+                    {counterWarnings.length > 0 && (
+                      <div
+                        role="alert"
+                        className="mt-2 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+                      >
+                        <div className="font-semibold">
+                          ⚠ Brojač je manji od jučerašnjeg
+                        </div>
+                        <ul className="mt-1 list-disc pl-4">
+                          {counterWarningDetails(counterWarnings).map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                        <div className="mt-1">{COUNTER_HINT}</div>
+                      </div>
+                    )}
 
                     <div className="mt-2 flex items-center justify-end text-xs text-gray-400">
                       <span>
