@@ -15,7 +15,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
         private static void Eq(float expected, float actual) => Assert.Equal(expected, actual, 2);
 
         // 003 #1: ispravka juce ne sme da pravi lazno odstupanje za pivo koje danas nije uneto.
-        [Fact(Skip = SkipReason)]
+        [Fact]
         public async Task Nalaz1_ispravka_juce_ne_pravi_potrosnju_za_neuneto_pivo_danas()
         {
             using var env = new TestEnv();

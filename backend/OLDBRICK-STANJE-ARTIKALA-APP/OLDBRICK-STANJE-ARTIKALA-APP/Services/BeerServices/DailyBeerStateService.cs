@@ -562,6 +562,21 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
     .ToDictionaryAsync(b => b.Id, b => b.BrojTocilica);
 
 
+            // Stare vrednosti (pre izmene), da bismo posle mogli da prepoznamo kopije u narednim danima
+            var oldTapRows = await _context.DailyBeerStateTaps
+                .AsNoTracking()
+                .Where(t => t.IdNaloga == idNaloga && idPivaList.Contains(t.IdPiva))
+                .ToListAsync();
+
+            var oldByBeer = states
+                .GroupBy(s => s.IdPiva)
+                .ToDictionary(g => g.Key, g => new CarriedValues
+                {
+                    Izmereno = g.First().Izmereno,
+                    Pos = g.First().StanjeUProgramu,
+                    Taps = oldTapRows.Where(t => t.IdPiva == g.Key).ToDictionary(t => t.Tocilica, t => t.Izmereno)
+                });
+
             var found = states.Select(s => s.IdPiva).ToHashSet();
             var missingIds = idPivaList.Where(id => !found.Contains(id)).ToList();
 
@@ -608,12 +623,120 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
             var result = await _prosutoService.CalculateAndSaveAsync(idNaloga);
 
+            // Kopije u narednim danima (pivo koje tog dana nije uneto) povuci za ispravljenim danom
+            await PropagateCarriedValuesAsync(idNaloga, oldByBeer);
+
             //METODA KOJA RACUNA SVE SLEDECE NALOGE AKO SE DESI PROMENA ZA NEKI STARIJI NALOG!
             await RecalculateChainFromAsync(idNaloga);
 
             await tx.CommitAsync();
            
             return result;
+        }
+
+        private sealed class CarriedValues
+        {
+            public float Izmereno { get; set; }
+            public float Pos { get; set; }
+            public Dictionary<int, float> Taps { get; set; } = new();
+        }
+
+        // UpsertForReportAsync kopira juce vrednosti u danasnji red za pivo koje nije uneto.
+        // Kad se juce kasnije ispravi, ta kopija bi ostala stara i pravila bi lazno odstupanje.
+        // Zato: naredni dan se menja SAMO ako mu je vrednost jednaka staroj vrednosti izvora
+        // (poredi se posebno vaga, POS i svaka tocilica). Sve sto je ucitano drugacije ostaje kako jeste.
+        // Ide dan po dan unapred i staje kad nema vise kopija.
+        private async Task PropagateCarriedValuesAsync(int idNaloga, Dictionary<int, CarriedValues> oldByBeer)
+        {
+            if (oldByBeer.Count == 0) return;
+
+            var report = await _context.DailyReports
+                .AsNoTracking()
+                .FirstOrDefaultAsync(r => r.IdNaloga == idNaloga);
+            if (report == null) return;
+
+            var nextIds = await _context.DailyReports
+                .AsNoTracking()
+                .Where(r => r.Datum > report.Datum)
+                .OrderBy(r => r.Datum)
+                .Select(r => r.IdNaloga)
+                .ToListAsync();
+
+            var sourceId = idNaloga;
+            var pending = oldByBeer;   // pivo -> vrednosti izvornog dana PRE izmene
+
+            foreach (var nextId in nextIds)
+            {
+                if (pending.Count == 0) break;
+
+                var beerIds = pending.Keys.ToList();
+
+                var source = (await _context.DailyBeerStates
+                        .AsNoTracking()
+                        .Where(s => s.IdNaloga == sourceId && beerIds.Contains(s.IdPiva))
+                        .ToListAsync())
+                    .GroupBy(s => s.IdPiva)
+                    .ToDictionary(g => g.Key, g => g.First());
+
+                var sourceTaps = (await _context.DailyBeerStateTaps
+                        .AsNoTracking()
+                        .Where(t => t.IdNaloga == sourceId && beerIds.Contains(t.IdPiva))
+                        .ToListAsync())
+                    .GroupBy(t => t.IdPiva)
+                    .ToDictionary(g => g.Key, g => g.ToDictionary(t => t.Tocilica, t => t.Izmereno));
+
+                var nextStates = await _context.DailyBeerStates
+                    .Where(s => s.IdNaloga == nextId && beerIds.Contains(s.IdPiva))
+                    .ToListAsync();
+
+                var nextTaps = await _context.DailyBeerStateTaps
+                    .Where(t => t.IdNaloga == nextId && beerIds.Contains(t.IdPiva))
+                    .ToListAsync();
+
+                var nextPending = new Dictionary<int, CarriedValues>();
+
+                foreach (var next in nextStates)
+                {
+                    if (!source.TryGetValue(next.IdPiva, out var src)) continue;
+
+                    var old = pending[next.IdPiva];
+                    var nextOld = new CarriedValues { Izmereno = next.Izmereno, Pos = next.StanjeUProgramu };
+                    var changed = false;
+
+                    if (next.Izmereno == old.Izmereno && next.Izmereno != src.Izmereno)
+                    {
+                        next.Izmereno = src.Izmereno;
+                        changed = true;
+                    }
+
+                    if (next.StanjeUProgramu == old.Pos && next.StanjeUProgramu != src.StanjeUProgramu)
+                    {
+                        next.StanjeUProgramu = src.StanjeUProgramu;
+                        changed = true;
+                    }
+
+                    sourceTaps.TryGetValue(next.IdPiva, out var srcTaps);
+
+                    foreach (var tap in nextTaps.Where(t => t.IdPiva == next.IdPiva))
+                    {
+                        nextOld.Taps[tap.Tocilica] = tap.Izmereno;
+
+                        if (old.Taps.TryGetValue(tap.Tocilica, out var oldTap) && tap.Izmereno == oldTap &&
+                            srcTaps != null && srcTaps.TryGetValue(tap.Tocilica, out var newTap) && newTap != tap.Izmereno)
+                        {
+                            tap.Izmereno = newTap;
+                            changed = true;
+                        }
+                    }
+
+                    if (changed) nextPending[next.IdPiva] = nextOld;
+                }
+
+                await _context.SaveChangesAsync();
+
+                pending = nextPending;
+                sourceId = nextId;
+            }
         }
 
         public async Task RecalculateChainFromAsync(int idNaloga)
