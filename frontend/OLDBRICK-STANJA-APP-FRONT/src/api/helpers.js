@@ -67,36 +67,12 @@ export async function getAllReportDates() {
   const { data } = await httpClient.get("api/dailyreports/dates");
   return data;
 }
-export async function getDailyReportJustByDate(date) {
-  const { data } = await httpClient.get(
-    `/api/dailyreports/by-date?date=${date}`,
-  );
-  return data; // data is just idNaloga & datum!
-}
+
 // [HttpPost("{idNaloga}/calculate-prosuto-for-each-beer")]
 
 export async function postCalculatedProsutoForEachBeer(idNaloga) {
   const { data } = await httpClient.post(
     `/api/dailyreports/${idNaloga}/calculate-prosuto-for-each-beer`,
-  );
-  return data;
-}
-//[HttpGet("total-by-range")]
-
-export async function getByRangeTotalProsuto(from, to) {
-  const { data } = await httpClient.get("/api/dailyreports/total-by-range", {
-    params: { from, to },
-  });
-  return data;
-}
-//[HttpGet("range-report-for-oneBeer")]
-
-export async function getProsutoByRangeForEachBeer(from, to) {
-  const { data } = await httpClient.get(
-    "/api/dailyreports/range-report-for-oneBeer",
-    {
-      params: { from, to },
-    },
   );
   return data;
 }

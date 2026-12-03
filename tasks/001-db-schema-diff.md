@@ -9,7 +9,7 @@ Uporediti tabele/kolone/tipove/ključeve/veze u DEV Supabase bazi sa klasama u `
 - DEV baza, šema `public` (list_tables + čitanje `pg_indexes`)
 
 ## Rezultat
-Svih 11 tabela postoji i nazivi tabela i kolona se poklapaju sa Fluent mapiranjem. Nema viška tabela. Sve tabele u DEV-u imaju 0 redova. U `public` nema `__EFMigrationsHistory`, pa se šema vodi ručno.
+Svih 11 tabela postoji i nazivi tabela i kolona se poklapaju sa Fluent mapiranjem. Nema viška tabela. **Ispravka:** `list_tables` je prijavio 0 redova, ali je to zastarela statistika Postgres-a. Stvarno stanje DEV-a (`SELECT count(*)`, 3. decembar 2026): 8 piva (TAB1), 17 naloga (TAB2), 128 stanja (TAB3), 1 korisnik. DEV dakle nije prazan. U `public` nema `__EFMigrationsHistory`, pa se šema vodi ručno.
 
 | # | Tabela / entitet | Razlika | Težina |
 |---|---|---|---|

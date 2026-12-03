@@ -19,7 +19,13 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [ ] **[test]** Pokriti poslovnu logiku: prosuto, potrošnja, cleaning override, restock recalculation, multi-tap kese.
 
 ## UI redizajn
+- [x] **[ui]** Mobilni donji meni umesto hamburgera — [009](009-mobile-bottom-nav.md) (3 stavke: Početna, Unesi, Analitika).
+- [x] **[feature]** Analitika: nova stranica sa statistikom po periodima i popisima — [010](010-analytics-page.md). Backend i frontend gotovi (73 testa, poklapa se sa TAB2 na DEV-u), uključujući sortiranje rang liste i opciju "Opseg". V2: dani u nedelji, dopune i trajanje bureta, upozorenja za neobičan manjak.
+- [x] **[ui]** Uklonjene stranice "Prethodni dan" i "Period" (stari linkovi vode na Analitiku) — [012](012-remove-prev-day-and-period.md). Opcija "Opseg" (Od–Do) dodata u Analitiku. Otvoreno: ispraviti `new error(...)` u `helpers.js`.
+- [x] **[ui]** Svetla/tamna tema, objašnjenja uz procente, boje tooltipa — [011](011-theme-and-tooltips.md). Otvoreno: proveriti modale i pojedinačni izveštaj u svetloj temi.
+- [ ] **[ui]** Ispraviti ostatak Vite šablona u `src/App.css` (`#root` padding i centriranje) uz proveru svih stranica.
 - [ ] **[ui]** Popis ekrana i komponenti + pravac redizajna (dogovoriti sa vlasnikom pre rada).
+- [ ] **[chore]** Skoro svi API endpointi su javni (samo `UsersController` ima `[Authorize]`); razmotriti zaštitu uz proveru koji tokovi zavise od toga.
 
 ## Feature / bugovi
 - [ ] _(upiši ovde)_

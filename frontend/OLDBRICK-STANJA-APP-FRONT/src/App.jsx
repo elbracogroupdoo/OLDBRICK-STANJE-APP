@@ -1,17 +1,18 @@
-import { useState } from "react";
+import { lazy, Suspense } from "react";
 import "./App.css";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Home from "./pages/Home.jsx";
 import Login from "./pages/Login.jsx";
 import Navbar from "./components/Navbar.jsx";
+import BottomNav from "./components/BottomNav.jsx";
 import DailyReportPreview from "./components/DailyReportPreview.jsx";
 import DailyReports from "./pages/DailyReports.jsx";
-import DayBeforeReports from "./pages/DayBeforeReports.jsx";
-import LastWeekReports from "./pages/LastWeekReports.jsx";
 import ReportDetails from "./components/ReportDetails.jsx";
-import AllReports from "./pages/AllReports.jsx";
 import CleaningSnapshotsForm from "./components/ClearingSnapshots.jsx";
+
+// Analitika ucitava biblioteku za grafike tek kad se otvori
+const Analytics = lazy(() => import("./pages/Analytics.jsx"));
 
 function App() {
   return (
@@ -31,13 +32,26 @@ function App() {
           path="/daily-report/:idNaloga"
           element={<DailyReportPreview />}
         />
-        <Route path="/daybefore-report" element={<DayBeforeReports />} />
+        {/* uklonjene stranice: stari linkovi vode na Analitiku */}
+        <Route path="/daybefore-report" element={<Navigate to="/all-reports" replace />} />
         <Route path="/daily-reports" element={<DailyReports />} />
-        <Route path="/weekly-reports" element={<LastWeekReports />} />
+        <Route path="/weekly-reports" element={<Navigate to="/all-reports" replace />} />
         <Route path="/report-details" element={<ReportDetails />} />
-        <Route path="/all-reports" element={<AllReports />} />
+        <Route
+          path="/all-reports"
+          element={
+            <ProtectedRoute>
+              <Suspense
+                fallback={<div className="px-4 pt-20 text-sm text-white/60">Učitavam…</div>}
+              >
+                <Analytics />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
         <Route path="/clearing-snapshots" element={<CleaningSnapshotsForm />} />
       </Routes>
+      <BottomNav />
     </div>
   );
 }
