@@ -21,6 +21,9 @@ import {
   counterWarningDetails,
   counterWarningLines,
   COUNTER_HINT,
+  checkCounterJumpWithoutPos,
+  counterJumpLine,
+  JUMP_HINT,
 } from "../utils/counterCheck";
 
 function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
@@ -109,33 +112,37 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     setPrevMap(Object.fromEntries(arr.map((x) => [x.idPiva, x])));
   }
 
-  // Brojac kese manji od jucerasnjeg: pitaj pre cuvanja (verovatno reset/zamena bez "Pranja")
+  // Brojac kese manji od jucerasnjeg (013) ili skocio bez prodaje na POS-u (015):
+  // pitaj pre cuvanja (verovatno nedostaje "Pranje")
   function confirmCounterDecreases() {
     const problems = [];
+    const jumps = [];
     for (const b of displayArticles) {
-      const warnings = checkKesaCounter({
+      const args = {
         isKesa: (b.tipMerenja || "").trim().toLowerCase() === "kesa",
         tapCount: getTapCount(b),
         entered: values[b.id],
         prev: prevMap[b.id],
-      });
+      };
+      const warnings = checkKesaCounter(args);
       if (warnings.length > 0) {
         problems.push(`• ${b.nazivPiva}: ${counterWarningLines(warnings).join("; ")}`);
       }
+      const jump = checkCounterJumpWithoutPos(args);
+      if (jump) jumps.push(`• ${b.nazivPiva}: ${counterJumpLine(jump)}`);
     }
-    if (problems.length === 0) return true;
+    if (problems.length === 0 && jumps.length === 0) return true;
 
-    const text = [
-      "Brojač je manji od jučerašnjeg:",
-      "",
-      problems.join("\n"),
-      "",
-      COUNTER_HINT,
-      "",
-      "Da li ipak želiš da sačuvaš?",
-    ].join("\n");
+    const parts = [];
+    if (problems.length > 0) {
+      parts.push("Brojač je manji od jučerašnjeg:", "", problems.join("\n"), "", COUNTER_HINT, "");
+    }
+    if (jumps.length > 0) {
+      parts.push("Brojač je porastao mnogo više nego što je POS prodao:", "", jumps.join("\n"), "", JUMP_HINT, "");
+    }
+    parts.push("Da li ipak želiš da sačuvaš?");
 
-    return window.confirm(text);
+    return window.confirm(parts.join("\n"));
   }
 
   async function handleSave() {
@@ -605,6 +612,13 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                   prev,
                 });
 
+                const counterJump = checkCounterJumpWithoutPos({
+                  isKesa,
+                  tapCount,
+                  entered: values[b.id],
+                  prev,
+                });
+
                 return (
                   <div
                     key={b.id}
@@ -717,6 +731,19 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                           ))}
                         </ul>
                         <div className="mt-1">{COUNTER_HINT}</div>
+                      </div>
+                    )}
+
+                    {counterJump && (
+                      <div
+                        role="alert"
+                        className="mt-2 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+                      >
+                        <div className="font-semibold">
+                          ⚠ Brojač je porastao mnogo više nego što je POS prodao
+                        </div>
+                        <div className="mt-1">{counterJumpLine(counterJump)}</div>
+                        <div className="mt-1">{JUMP_HINT}</div>
                       </div>
                     )}
 

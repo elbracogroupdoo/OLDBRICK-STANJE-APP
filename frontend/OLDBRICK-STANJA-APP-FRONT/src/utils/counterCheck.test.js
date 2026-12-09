@@ -1,7 +1,13 @@
 // Pokretanje: npm test  (ugradjeni Node test runner, bez dodatnih paketa)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkKesaCounter, counterWarningDetails, counterWarningLines } from "./counterCheck.js";
+import {
+  checkKesaCounter,
+  counterWarningDetails,
+  counterWarningLines,
+  checkCounterJumpWithoutPos,
+  counterJumpLine,
+} from "./counterCheck.js";
 
 const kesa = { isKesa: true, tapCount: 1 };
 
@@ -68,4 +74,114 @@ test("tekst upozorenja", () => {
 test("kratke linije za prikaz", () => {
   assert.deepEqual(counterWarningDetails([{ tocilica: null, prev: 4693.17, entered: 2106.37 }]), ["uneto 2106.37, juče 4693.17"]);
   assert.deepEqual(counterWarningDetails([{ tocilica: 2, prev: 278.74, entered: 100 }]), ["Točilica 2: uneto 100.00, juče 278.74"]);
+});
+
+// ---------- Task 015: brojac skocio, POS nije (nedostaje Pranje) ----------
+
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.001, `${actual} != ${expected}`);
+
+test("05.02. Tuborg: brojac +32.37, POS prodato 2.80 -> upozorenje", () => {
+  const w = checkCounterJumpWithoutPos({
+    ...kesa,
+    entered: { izmereno: "1032.37", stanjeUProgramu: "97.20" },
+    prev: { prevVaga: 1000, prevPos: 100 },
+  });
+  near(w.brojac, 32.37);
+  near(w.posProdato, 2.8);
+  near(w.visak, 29.57);
+});
+
+test("28.04. Haineken (najblazi dan bez Pranja): brojac +25.01, POS 13.50 -> upozorenje", () => {
+  const w = checkCounterJumpWithoutPos({
+    ...kesa,
+    entered: { izmereno: "125.01", stanjeUProgramu: "86.50" },
+    prev: { prevVaga: 100, prevPos: 100 },
+  });
+  assert.ok(w);
+});
+
+test("kontraprimer 25.04. Tuborg: brojac +33.74, POS 30.80 -> nema upozorenja", () => {
+  const w = checkCounterJumpWithoutPos({
+    ...kesa,
+    entered: { izmereno: "133.74", stanjeUProgramu: "69.20" },
+    prev: { prevVaga: 100, prevPos: 100 },
+  });
+  assert.equal(w, null);
+});
+
+test("jak promet 26.10. Tuborg: brojac +87.48, POS 74.80 (visak 12.68, ali samo 14%) -> nema upozorenja", () => {
+  const w = checkCounterJumpWithoutPos({
+    ...kesa,
+    entered: { izmereno: "187.48", stanjeUProgramu: "25.20" },
+    prev: { prevVaga: 100, prevPos: 100 },
+  });
+  assert.equal(w, null);
+});
+
+test("visak ispod 10 L nema upozorenja (17.07. Haineken: +15.95, POS 7.85)", () => {
+  const w = checkCounterJumpWithoutPos({
+    ...kesa,
+    entered: { izmereno: "115.95", stanjeUProgramu: "92.15" },
+    prev: { prevVaga: 100, prevPos: 100 },
+  });
+  assert.equal(w, null);
+});
+
+test("uneto Pranje: juce brojac je brojac posle pranja, pa nema upozorenja", () => {
+  // bez Pranja juce 1000; posle pranja pocetni brojac 1030, danas 1032.37
+  const w = checkCounterJumpWithoutPos({
+    ...kesa,
+    entered: { izmereno: "1032.37", stanjeUProgramu: "97.20" },
+    prev: { prevVaga: 1030, prevPos: 100 },
+  });
+  assert.equal(w, null);
+});
+
+test("dopuna: juce POS vec sadrzi dopunu, pa POS prodato je stvarno", () => {
+  // juce POS 20 + dopuna 80 = 100 (snapshot); danas 70 -> prodato 30, brojac +31
+  const w = checkCounterJumpWithoutPos({
+    ...kesa,
+    entered: { izmereno: "131", stanjeUProgramu: "70" },
+    prev: { prevVaga: 100, prevPos: 100 },
+  });
+  assert.equal(w, null);
+});
+
+test("prazan POS ili brojac, nije kesa ili nema jucerasnjih vrednosti: nema upozorenja", () => {
+  const prev = { prevVaga: 100, prevPos: 100 };
+  assert.equal(checkCounterJumpWithoutPos({ ...kesa, entered: { izmereno: "150", stanjeUProgramu: "" }, prev }), null);
+  assert.equal(checkCounterJumpWithoutPos({ ...kesa, entered: { izmereno: "", stanjeUProgramu: "99" }, prev }), null);
+  assert.equal(checkCounterJumpWithoutPos({ isKesa: false, tapCount: 1, entered: { izmereno: "150", stanjeUProgramu: "99" }, prev }), null);
+  assert.equal(checkCounterJumpWithoutPos({ ...kesa, entered: { izmereno: "150", stanjeUProgramu: "99" }, prev: undefined }), null);
+  assert.equal(checkCounterJumpWithoutPos({ ...kesa, entered: { izmereno: "150", stanjeUProgramu: "99" }, prev: { prevVaga: 100, prevPos: null } }), null);
+});
+
+test("vise tocilica: zbir promena po tocilicama prema POS-u", () => {
+  const prev = { prevPos: 100, prevTocilice: [{ tocilica: 1, start: 1000 }, { tocilica: 2, start: 200 }] };
+  // +20 i +12.37 = +32.37, POS prodato 2.80
+  const w = checkCounterJumpWithoutPos({
+    isKesa: true,
+    tapCount: 2,
+    entered: { tocilice: { 1: "1020", 2: "212.37" }, stanjeUProgramu: "97.20" },
+    prev,
+  });
+  near(w.brojac, 32.37);
+});
+
+test("vise tocilica: nisu unete sve tocilice -> nema upozorenja", () => {
+  const prev = { prevPos: 100, prevTocilice: [{ tocilica: 1, start: 1000 }, { tocilica: 2, start: 200 }] };
+  const w = checkCounterJumpWithoutPos({
+    isKesa: true,
+    tapCount: 2,
+    entered: { tocilice: { 1: "1050", 2: "" }, stanjeUProgramu: "99" },
+    prev,
+  });
+  assert.equal(w, null);
+});
+
+test("tekst upozorenja za skok brojaca", () => {
+  assert.equal(
+    counterJumpLine({ brojac: 32.37, posProdato: 2.8, visak: 29.57 }),
+    "brojač +32.37 L, a POS prodato 2.80 L (razlika 29.57 L)",
+  );
 });

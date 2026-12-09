@@ -63,3 +63,61 @@ export function counterWarningDetails(warnings) {
 
 export const COUNTER_HINT =
   "Ako je brojač resetovan ili zamenjen, prvo unesi „Pranje“ sa početnim brojačem, inače će potrošnja tog dana ispasti negativna.";
+
+// ---------- Brojac skocio, POS nije (task 015) ----------
+//
+// Kad se linija pere, voda prolazi kroz brojac, a POS se ne menja. Ako "Pranje" nije uneto,
+// ta voda ispadne kao manjak (PROD 05.02.: Tuborg brojac +32,37 L, POS prodato 2,80 L).
+// "Juce" vrednosti vec sadrze Pranje (prevVaga = brojac posle pranja) i dopunu (prevPos sa dodatom
+// kolicinom), pa oba slucaja prolaze bez upozorenja bez posebne provere.
+//
+// Prag proveren na PROD podacima za 2026: sva 4 dana bez Pranja imaju visak 11,5-30 L i 46-100%
+// promene brojaca; obicni dani su ispod 2 L, a jaki dani (npr. +87 L / POS 75 L) ispod 15%.
+export const JUMP_MIN_LITERS = 10;
+export const JUMP_MIN_SHARE = 0.4;
+
+function enteredCounterDelta({ tapCount, entered, prev }) {
+  if (tapCount <= 1) {
+    const now = toNumber(entered.izmereno);
+    const before = toNumber(prev.prevVaga);
+    return now === null || before === null ? null : now - before;
+  }
+
+  let delta = 0;
+  for (let t = 1; t <= tapCount; t++) {
+    const now = toNumber(entered.tocilice?.[t]);
+    const before = toNumber(prev.prevTocilice?.find((x) => x.tocilica === t)?.start);
+    if (now === null || before === null) return null; // sve tocilice moraju biti unete
+    delta += now - before;
+  }
+  return delta;
+}
+
+/**
+ * @param {object} p                    isti oblik kao checkKesaCounter, plus
+ *                                      entered.stanjeUProgramu i prev.prevPos
+ * @returns {{ brojac: number, posProdato: number, visak: number } | null}
+ */
+export function checkCounterJumpWithoutPos({ isKesa, tapCount, entered, prev }) {
+  if (!isKesa || !entered || !prev) return null;
+
+  const posNow = toNumber(entered.stanjeUProgramu);
+  const posBefore = toNumber(prev.prevPos);
+  if (posNow === null || posBefore === null) return null;
+
+  const brojac = enteredCounterDelta({ tapCount, entered, prev });
+  if (brojac === null || brojac <= 0) return null;
+
+  const posProdato = posBefore - posNow;
+  const visak = brojac - posProdato;
+
+  if (visak < JUMP_MIN_LITERS || visak < brojac * JUMP_MIN_SHARE) return null;
+  return { brojac, posProdato, visak };
+}
+
+export function counterJumpLine(w) {
+  return `brojač +${fmt(w.brojac)} L, a POS prodato ${fmt(w.posProdato)} L (razlika ${fmt(w.visak)} L)`;
+}
+
+export const JUMP_HINT =
+  "Ako je linija prana, prvo unesi „Pranje“ sa brojačem posle pranja, inače će voda kroz brojač ispasti kao manjak.";
