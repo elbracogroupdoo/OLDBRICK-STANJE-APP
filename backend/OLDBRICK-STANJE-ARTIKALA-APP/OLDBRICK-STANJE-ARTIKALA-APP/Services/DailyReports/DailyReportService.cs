@@ -583,6 +583,11 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.DailyReports
 
                     posSnapshot = posVal;
                 }
+                else if (tip == "kesa")
+                {
+                    // Neaktivna kesa: izmereno je brojac, ne litre — POS ostaje kakav je u stanju tog dana.
+                    posSnapshot = s.StanjeUProgramu;
+                }
                 else
                 {
                     posSnapshot = izmerenoSnapshot;

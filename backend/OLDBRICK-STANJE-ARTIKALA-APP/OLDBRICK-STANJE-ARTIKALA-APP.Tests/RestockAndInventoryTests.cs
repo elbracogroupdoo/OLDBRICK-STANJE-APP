@@ -64,6 +64,60 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
             Eq(500, itemK.PosSnapshot);
         }
 
+        // Task 014: neaktivna kesa je na popisu dobijala POS = brojac (PROD: Blank 03.09., Lav 03.05.).
+        [Fact]
+        public async Task Popis_neaktivne_kese_zadrzava_pos_iz_stanja_a_ne_brojac()
+        {
+            using var env = new TestEnv();
+            var k = env.AddBeer("Blank", "Kesa", active: false);
+            var r1 = env.AddReport(TestEnv.D(10));
+            env.AddState(r1, k, 2089.73f, 12.85f);
+
+            await env.Reports.CreateInventoryDate(new CreateInventoryResetDto
+            {
+                DatumPopisa = TestEnv.D(10),
+                KesaPosOverrides = new()
+            });
+
+            env.Ctx.ChangeTracker.Clear();
+            var item = env.Ctx.InventoryResetItems.Single(i => i.IdPiva == k.Id);
+            Eq(2089.73f, item.IzmerenoSnapshot);
+            Eq(12.85f, item.PosSnapshot);
+
+            var diff = await env.Analytics.GetInventoryDifferencesAsync(TestEnv.D(10));
+            Eq(0, diff.Single(d => d.IdPiva == k.Id).Razlika!.Value);
+        }
+
+        [Fact]
+        public async Task Posle_popisa_neaktivna_kesa_vracena_u_prodaju_nastavlja_od_pravog_pos()
+        {
+            using var env = new TestEnv();
+            var k = env.AddBeer("Blank", "Kesa", active: false);
+            var r1 = env.AddReport(TestEnv.D(10));
+            var r2 = env.AddReport(TestEnv.D(11));
+            env.AddState(r1, k, 2089.73f, 12.85f);
+
+            await env.Reports.CreateInventoryDate(new CreateInventoryResetDto
+            {
+                DatumPopisa = TestEnv.D(10),
+                KesaPosOverrides = new()
+            });
+
+            // kesa se vraca u prodaju; unosi se samo brojac, POS se nasledjuje iz popisa
+            env.Ctx.ChangeTracker.Clear();
+            var beer = env.Ctx.Beers.Single(b => b.Id == k.Id);
+            beer.IsActive = true;
+            env.Ctx.SaveChanges();
+
+            await env.States.UpsertForReportAsync(r2.IdNaloga, new List<UpsertDailyBeerStateDto>
+            {
+                new() { BeerId = k.Id, Izmereno = 2095.73f }
+            });
+
+            var s = env.StateFromDb(r2.IdNaloga, k.Id);
+            Eq(12.85f, s.StanjeUProgramu);
+        }
+
         [Fact]
         public async Task Popis_za_isti_datum_ne_moze_dvaput()
         {
