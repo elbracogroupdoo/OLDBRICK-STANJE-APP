@@ -25,6 +25,7 @@ import {
   counterJumpLine,
   JUMP_HINT,
 } from "../utils/counterCheck";
+import { isNoChangeDay, NO_CHANGE_TEXT } from "../utils/dayCheck";
 
 function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
   const [items, setItems] = useState([]);
@@ -145,8 +146,21 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     return window.confirm(parts.join("\n"));
   }
 
+  // Nijedno pivo se nije pomerilo od juce (016): pitaj da li je dan zaista bez potrosnje
+  function confirmNoChangeDay() {
+    const noChange = isNoChangeDay(
+      displayArticles.map((b) => ({
+        tapCount: getTapCount(b),
+        entered: values[b.id],
+        prev: prevMap[b.id],
+      })),
+    );
+    return !noChange || window.confirm(NO_CHANGE_TEXT);
+  }
+
   async function handleSave() {
     if (!confirmCounterDecreases()) return;
+    if (!confirmNoChangeDay()) return;
 
     for (const b of displayArticles) {
       const n = getTapCount(b);
@@ -287,6 +301,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
   }
   async function handleUpdateSave() {
     if (!confirmCounterDecreases()) return;
+    if (!confirmNoChangeDay()) return;
 
     console.log("[BTN] handleSave CALLED", { idNaloga, mode });
     console.log("[BTN] handleUpdateSave CALLED", { idNaloga, mode });
