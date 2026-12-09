@@ -29,7 +29,19 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [ ] **[chore]** Skoro svi API endpointi su javni (samo `UsersController` ima `[Authorize]`); razmotriti zaštitu uz proveru koji tokovi zavise od toga.
 
 ## Feature / bugovi
-- [ ] _(upiši ovde)_
+Iz godišnje analize anomalija na PROD-u (predloženi redosled: 014 → 015 → 016 → 017 → 019; 018 po odluci vlasnika):
+- [x] **[bug]** Popis: neaktivna kesa dobija POS = brojač — [014](014-fix-popis-inactive-kesa.md). Opcija A: POS iz stanja tog dana; 75 testova zeleno.
+- [x] **[feature]** Upozorenje: brojač kese skočio, POS nije (nedostaje Pranje) — [015](015-warn-counter-jump-without-pos.md). Pravilo: višak ≥ 10 L i ≥ 40% brojača (PROD 2026: 16 upozorenja, bez lažnih). Provereno u UI.
+- [ ] **[feature]** Upozorenje: dan bez promene — [016](016-warn-no-change-day.md).
+- [ ] **[feature]** Upozorenje: unos liči na popis, a popis nije evidentiran — [017](017-warn-looks-like-inventory.md).
+- [ ] **[chore]** Ispravka podataka za 4 dana bez Pranja (05.02., 17.03., 28.04., 18.06.) + popisi neaktivnih kesa; odluka vlasnika — [018](018-prod-data-correction-pranje-days.md).
+- [ ] **[feature]** Analitika V2: lista sumnjivih dana, dani u nedelji, dopune/trajanje bureta — [019](019-analytics-day-warnings.md).
+
+## Za čišćenje posle istrage na PROD-u
+- [ ] Opozvati Supabase access token i ukloniti MCP: `claude mcp remove supabase-prod`.
+- [ ] Rotirati DB lozinku (stara je bila u logovima), anonimni `/api/auth/hash` proveriti.
+- [ ] `helpers.js` `deleteDailyReport`: `throw new error(...)` → `new Error(...)`.
+- [ ] Svetla tema: proveriti modale i pojedinačni izveštaj; Calendar prikazuje ćirilični mesec (sr-RS).
 
 ## Čišćenje
 - [ ] **[chore]** Ukloniti `WeatherForecast.cs` i šablonski `copilot-instructions.md`.
