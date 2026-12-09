@@ -60,5 +60,48 @@ export function isNoChangeDay(beers) {
   return compared > 0;
 }
 
+// ---------- Unos lici na popis (task 017) ----------
+//
+// Kad se POS u programu poravna sa vagom (popis), a popis se ne evidentira u aplikaciji, razlika
+// se racuna kao potrosnja tog dana (PROD 26.10.: 5 bureta POS = vaga, manjak +53,37 L).
+// "Juce" mora biti stanje posle popisa (prevMap to vec jeste): posle svakog popisa bure koje se
+// ne toci ostaje POS = vaga, i to nije greska.
+// PROD 2026: 26.10. ima 5 takvih bureta, svaki drugi dan najvise 1 (slucajnost).
+export const INVENTORY_LIKE_MIN_BEERS = 3;
+const EQUAL_TOL = 0.05;
+const MIN_LITERS = 1; // prazno bure (0 = 0) nije znak popisa
+
+/**
+ * @param {{ naziv: string, tip: string, entered?: object, prev?: object }[]} beers
+ * @returns {string[]} nazivi bureta sa POS = vaga (a juce nisu bili jednaki); prazno ispod praga
+ */
+export function inventoryLikeBeers(beers) {
+  const hits = [];
+  for (const { naziv, tip, entered, prev } of beers) {
+    if ((tip || "").trim().toLowerCase() !== "bure" || !entered || !prev) continue;
+
+    const vaga = toNumber(entered.izmereno);
+    const pos = toNumber(entered.stanjeUProgramu);
+    const prevVaga = toNumber(prev.prevVaga);
+    const prevPos = toNumber(prev.prevPos);
+    if (vaga === null || pos === null || prevVaga === null || prevPos === null) continue;
+    if (vaga < MIN_LITERS && pos < MIN_LITERS) continue;
+
+    if (Math.abs(vaga - pos) <= EQUAL_TOL && Math.abs(prevVaga - prevPos) > EQUAL_TOL) hits.push(naziv);
+  }
+  return hits.length >= INVENTORY_LIKE_MIN_BEERS ? hits : [];
+}
+
+export function inventoryLikeText(names) {
+  return [
+    `Kod ovih bureta je PROGRAM isti kao VAGA: ${names.join(", ")}.`,
+    "",
+    "Da li je danas rađen popis?",
+    "",
+    "• NIJE → klikni OK.",
+    "• JESTE → klikni Otkaži. U PROGRAM upiši broj koji je kasa pokazivala PRE popisa, sačuvaj, pa klikni dugme „Popis“.",
+  ].join("\n");
+}
+
 export const NO_CHANGE_TEXT =
   "Nijedno pivo se nije promenilo od juče (ni vaga/brojač ni POS). Ako dan nije unet, potrošnja će se preneti na sledeći dan.\n\nDa li je ovaj dan zaista bez potrošnje?";

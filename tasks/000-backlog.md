@@ -33,7 +33,7 @@ Iz godišnje analize anomalija na PROD-u (predloženi redosled: 014 → 015 → 
 - [x] **[bug]** Popis: neaktivna kesa dobija POS = brojač — [014](014-fix-popis-inactive-kesa.md). Opcija A: POS iz stanja tog dana; 75 testova zeleno.
 - [x] **[feature]** Upozorenje: brojač kese skočio, POS nije (nedostaje Pranje) — [015](015-warn-counter-jump-without-pos.md). Pravilo: višak ≥ 10 L i ≥ 40% brojača (PROD 2026: 16 upozorenja, bez lažnih). Provereno u UI.
 - [x] **[feature]** Upozorenje: dan bez promene — [016](016-warn-no-change-day.md). Potvrda pri čuvanju kad su sva piva ista kao juče (PROD 2026: samo 25.10.). Provereno u UI.
-- [ ] **[feature]** Upozorenje: unos liči na popis, a popis nije evidentiran — [017](017-warn-looks-like-inventory.md).
+- [x] **[feature]** Upozorenje: unos liči na popis, a popis nije evidentiran — [017](017-warn-looks-like-inventory.md). ≥ 3 bureta POS = vaga, a juče nisu (PROD 2026: samo 26.10.). Provereno u UI.
 - [ ] **[chore]** Ispravka podataka za 4 dana bez Pranja (05.02., 17.03., 28.04., 18.06.) + popisi neaktivnih kesa; odluka vlasnika — [018](018-prod-data-correction-pranje-days.md).
 - [ ] **[feature]** Analitika V2: lista sumnjivih dana, dani u nedelji, dopune/trajanje bureta — [019](019-analytics-day-warnings.md).
 

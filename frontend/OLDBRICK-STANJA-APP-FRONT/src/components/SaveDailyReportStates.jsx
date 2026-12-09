@@ -25,7 +25,12 @@ import {
   counterJumpLine,
   JUMP_HINT,
 } from "../utils/counterCheck";
-import { isNoChangeDay, NO_CHANGE_TEXT } from "../utils/dayCheck";
+import {
+  isNoChangeDay,
+  NO_CHANGE_TEXT,
+  inventoryLikeBeers,
+  inventoryLikeText,
+} from "../utils/dayCheck";
 
 function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
   const [items, setItems] = useState([]);
@@ -158,9 +163,23 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     return !noChange || window.confirm(NO_CHANGE_TEXT);
   }
 
+  // Vise bureta ima POS = vaga, a juce nisu (017): verovatno popis koji nije evidentiran
+  function confirmInventoryLike() {
+    const names = inventoryLikeBeers(
+      displayArticles.map((b) => ({
+        naziv: b.nazivPiva,
+        tip: b.tipMerenja,
+        entered: values[b.id],
+        prev: prevMap[b.id],
+      })),
+    );
+    return names.length === 0 || window.confirm(inventoryLikeText(names));
+  }
+
   async function handleSave() {
     if (!confirmCounterDecreases()) return;
     if (!confirmNoChangeDay()) return;
+    if (!confirmInventoryLike()) return;
 
     for (const b of displayArticles) {
       const n = getTapCount(b);
@@ -302,6 +321,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
   async function handleUpdateSave() {
     if (!confirmCounterDecreases()) return;
     if (!confirmNoChangeDay()) return;
+    if (!confirmInventoryLike()) return;
 
     console.log("[BTN] handleSave CALLED", { idNaloga, mode });
     console.log("[BTN] handleUpdateSave CALLED", { idNaloga, mode });
