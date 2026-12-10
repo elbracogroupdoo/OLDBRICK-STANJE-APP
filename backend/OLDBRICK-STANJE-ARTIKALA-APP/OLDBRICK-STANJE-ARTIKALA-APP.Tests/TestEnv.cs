@@ -139,6 +139,14 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
             return s;
         }
 
+        public Restock AddRestock(DailyReport r, Beer b, float quantity)
+        {
+            var x = new Restock { IdNaloga = r.IdNaloga, IdPiva = b.Id, Quantity = quantity, CreatedAt = Now() };
+            Ctx.Restocks.Add(x);
+            Ctx.SaveChanges();
+            return x;
+        }
+
         public DailyCleaningSnapshot AddCleaning(DailyReport r, Beer b, float brojacStart, int tocilica = 1)
         {
             var c = new DailyCleaningSnapshot

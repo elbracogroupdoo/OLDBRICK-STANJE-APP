@@ -82,6 +82,79 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.DTOs.Analytics
         public List<TrendPointDto> Points { get; set; } = new();
     }
 
+    /// <summary>Dan cije brojke verovatno nisu stvarna potrosnja (greska pri unosu). Pravila su ista kao
+    /// upozorenja pri unosu (013, 015, 016, 017), plus neobicno veliko odstupanje.</summary>
+    public class SuspiciousDayDto
+    {
+        public DateOnly Datum { get; set; }
+        public int IdNaloga { get; set; }
+        public string Vrsta { get; set; } = "";     // pranje | brojac-pao | bez-promene | popis | odstupanje
+        public string Naslov { get; set; } = "";
+        public string Opis { get; set; } = "";
+        public List<string> Piva { get; set; } = new();
+        public float Odstupanje { get; set; }       // odstupanje tog dana za pivo (bez kafe)
+    }
+
+    // ---------- Task 020 ----------
+
+    /// <summary>Prosecna potrosnja piva (bez kafe) za jedan dan u nedelji.</summary>
+    public class WeekdayDto
+    {
+        public int Dan { get; set; }                // 1 = ponedeljak ... 7 = nedelja
+        public string Naziv { get; set; } = "";
+        public int Dana { get; set; }               // broj dana u proseku
+        public float? ProsekVaga { get; set; }
+        public float? ProsekPos { get; set; }
+    }
+
+    public class WeekdaysResponseDto
+    {
+        public DateOnly From { get; set; }
+        public DateOnly To { get; set; }
+        public int Iskljuceno { get; set; }         // sumnjivi dani (i dan posle "bez promene") van proseka
+        public List<WeekdayDto> Days { get; set; } = new();
+    }
+
+    public class RestockSummaryDto
+    {
+        public int IdPiva { get; set; }
+        public string NazivPiva { get; set; } = "";
+        public string TipMerenja { get; set; } = "";
+        public string Jedinica { get; set; } = "L";
+        public int BrojDopuna { get; set; }
+        public float Ukupno { get; set; }
+        public float Prosek { get; set; }
+        public DateOnly Poslednja { get; set; }
+        public float? ProsekDanaIzmedju { get; set; }   // null = samo jedan dan sa dopunom
+    }
+
+    public class RestocksResponseDto
+    {
+        public DateOnly From { get; set; }
+        public DateOnly To { get; set; }
+        public List<RestockSummaryDto> Items { get; set; } = new();
+    }
+
+    public class StockItemDto
+    {
+        public int IdPiva { get; set; }
+        public string NazivPiva { get; set; } = "";
+        public string TipMerenja { get; set; } = "";
+        public string Jedinica { get; set; } = "L";
+        public float Stanje { get; set; }           // bure/kafa: vaga, kesa: PROGRAM
+        public float? ProsekDnevno { get; set; }
+        public float? DovoljnoZaDana { get; set; }  // null = nema potrosnje u poslednjih 30 dana
+        public int DanaUProseku { get; set; }
+    }
+
+    public class StockResponseDto
+    {
+        public DateOnly? DatumStanja { get; set; }  // poslednji nalog
+        public DateOnly? From { get; set; }         // pocetak prozora od 30 dana
+        public int Iskljuceno { get; set; }
+        public List<StockItemDto> Items { get; set; } = new();
+    }
+
     /// <summary>Sta je popis ispravio: stvarno stanje (popis) naspram stanja u programu na kraju tog dana.</summary>
     public class InventoryDifferenceDto
     {

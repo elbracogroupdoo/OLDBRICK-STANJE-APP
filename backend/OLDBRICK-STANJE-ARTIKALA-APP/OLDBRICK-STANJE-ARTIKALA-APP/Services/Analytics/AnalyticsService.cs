@@ -52,7 +52,9 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics
             var rangeIds = inRange.Select(r => r.IdNaloga).ToList();
             var stateIds = prevOfFirst != null ? rangeIds.Append(prevOfFirst.IdNaloga).ToList() : rangeIds;
 
-            result.Days = inRange.Select(r => new DailyDayInfo(r.Datum, r.IdNaloga, r.Otpis)).ToList();
+            result.Days = inRange
+                .Select((r, i) => new DailyDayInfo(r.Datum, r.IdNaloga, r.Otpis, i > 0 || prevOfFirst != null))
+                .ToList();
 
             var beers = (await _context.Beers.AsNoTracking().ToListAsync())
                 .ToDictionary(b => b.Id, b => (Naziv: b.NazivPiva, Tip: Norm(b.TipMerenja)));
@@ -183,7 +185,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics
                     var vaga = tip == "kesa" ? endVaga - startVaga : startVaga - endVaga;
                     var pos = startPos - endPos;
 
-                    result.Rows.Add(new DailyBeerRow(rep.Datum, rep.IdNaloga, s.IdPiva, beer.Naziv, tip, vaga, pos));
+                    result.Rows.Add(new DailyBeerRow(rep.Datum, rep.IdNaloga, s.IdPiva, beer.Naziv, tip, vaga, pos, endVaga, endPos));
                 }
             }
 
@@ -477,6 +479,301 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics
                 })
                 .OrderBy(d => d.NazivPiva)
                 .ToList();
+        }
+
+        // =========================
+        // Sumnjivi dani (task 019)
+        // =========================
+        // Pragovi su ISTI kao upozorenja pri unosu u frontendu (src/utils/counterCheck.js i dayCheck.js).
+        // Ako se menjaju, menjati na oba mesta. "Juce" ovde je start iz dnevnog racuna (dopuna, popis,
+        // Pranje vec uracunati), isto kao prevMap u formi.
+        public const float JumpMinLiters = 10f;          // 015
+        public const float JumpMinShare = 0.4f;          // 015
+        public const int InventoryLikeMinBeers = 3;      // 017
+        public const float InventoryEqualTol = 0.05f;    // 017
+        public const float InventoryMinLiters = 1f;      // 017
+        public const float UnusualMinLiters = 20f;       // neobicno odstupanje (PROD 2026: ostali dani ispod 20 L)
+
+        private static string N(float v) =>
+            v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+
+        private static string Signed(float v) => (v > 0 ? "+" : "") + N(v);
+
+        private static string DateText(DateOnly d) => $"{d.Day:D2}.{d.Month:D2}.";
+
+        public async Task<List<SuspiciousDayDto>> GetSuspiciousDaysAsync(DateOnly from, DateOnly to)
+        {
+            var daily = await GetDailyConsumptionAsync(from, to);
+            return BuildSuspiciousDays(daily).OrderByDescending(x => x.Datum).ToList();
+        }
+
+        private static List<SuspiciousDayDto> BuildSuspiciousDays(DailyConsumptionResult daily)
+        {
+            var list = new List<SuspiciousDayDto>();
+
+            var rowsByReport = daily.Rows.GroupBy(r => r.IdNaloga).ToDictionary(g => g.Key, g => g.ToList());
+
+            for (var i = 0; i < daily.Days.Count; i++)
+            {
+                var day = daily.Days[i];
+                if (!day.HasPrev) continue;
+                if (!rowsByReport.TryGetValue(day.IdNaloga, out var rows) || rows.Count == 0) continue;
+
+                var beerRows = rows.Where(r => !r.IsKafa).ToList();
+                var odstupanje = R(beerRows.Sum(r => r.Odstupanje));
+                var dayItems = new List<SuspiciousDayDto>();
+
+                SuspiciousDayDto Item(string vrsta, string naslov, string opis, IEnumerable<string> piva) => new()
+                {
+                    Datum = day.Datum,
+                    IdNaloga = day.IdNaloga,
+                    Vrsta = vrsta,
+                    Naslov = naslov,
+                    Opis = opis,
+                    Piva = piva.ToList(),
+                    Odstupanje = odstupanje
+                };
+
+                // 016: nista se nije pomerilo od juce
+                if (rows.All(r => MathF.Abs(r.Vaga) < 0.005f && MathF.Abs(r.Pos) < 0.005f))
+                {
+                    var next = i + 1 < daily.Days.Count ? daily.Days[i + 1].Datum : (DateOnly?)null;
+                    var kuda = next != null ? $"na {DateText(next.Value)}" : "na sledeći dan";
+                    dayItems.Add(Item("bez-promene", "Dan bez promene",
+                        $"Nijedno pivo se nije promenilo od prethodnog dana. Verovatno dan nije unet, pa je potrošnja prebačena {kuda}.",
+                        Array.Empty<string>()));
+                }
+
+                // 013: brojac kese manji nego juce
+                var pao = beerRows.Where(r => r.Tip == "kesa" && r.Vaga < -0.01f).ToList();
+                if (pao.Count > 0)
+                {
+                    dayItems.Add(Item("brojac-pao", "Brojač manji nego juče",
+                        string.Join(" ", pao.Select(r =>
+                            $"{r.Naziv}: brojač pao za {N(-r.Vaga)} L (reset ili zamena bez „Pranja“).")) +
+                        " Potrošnja tog dana je negativna.",
+                        pao.Select(r => r.Naziv)));
+                }
+
+                // 015: brojac skocio, POS nije
+                var skok = beerRows
+                    .Where(r => r.Tip == "kesa" && r.Vaga > 0)
+                    .Where(r => r.Vaga - r.Pos >= JumpMinLiters && r.Vaga - r.Pos >= r.Vaga * JumpMinShare)
+                    .ToList();
+                if (skok.Count > 0)
+                {
+                    dayItems.Add(Item("pranje", "Verovatno pranje bez „Pranja“",
+                        string.Join(" ", skok.Select(r =>
+                            $"{r.Naziv}: brojač +{N(r.Vaga)} L, a POS prodato {N(r.Pos)} L.")) +
+                        $" Voda od pranja je upisana kao manjak ({N(skok.Sum(r => r.Vaga - r.Pos))} L).",
+                        skok.Select(r => r.Naziv)));
+                }
+
+                // 017: POS poravnat sa vagom kod vise bureta (neevidentiran popis)
+                var poravnato = beerRows
+                    .Where(r => r.Tip == "bure")
+                    .Where(r => r.EndVaga >= InventoryMinLiters || r.EndPos >= InventoryMinLiters)
+                    .Where(r => MathF.Abs(r.EndVaga - r.EndPos) <= InventoryEqualTol)
+                    .Where(r => MathF.Abs((r.EndVaga + r.Vaga) - (r.EndPos + r.Pos)) > InventoryEqualTol)
+                    .ToList();
+                if (poravnato.Count >= InventoryLikeMinBeers)
+                {
+                    dayItems.Add(Item("popis", "Liči na popis koji nije evidentiran",
+                        $"Kod {poravnato.Count} bureta je PROGRAM isti kao VAGA, a prethodnog dana nije bio. " +
+                        "Ispravka programa je upisana kao potrošnja tog dana.",
+                        poravnato.Select(r => r.Naziv)));
+                }
+
+                // Neobicno veliko odstupanje koje nijedno pravilo ne objasnjava
+                if (dayItems.Count == 0 && MathF.Abs(odstupanje) >= UnusualMinLiters)
+                {
+                    var top = beerRows
+                        .Where(r => MathF.Abs(r.Odstupanje) >= 5f)
+                        .OrderByDescending(r => MathF.Abs(r.Odstupanje))
+                        .ToList();
+                    var detalj = top.Count > 0
+                        ? " Najveće: " + string.Join(", ", top.Select(r => $"{r.Naziv} {Signed(R(r.Odstupanje))} L")) + "."
+                        : "";
+                    dayItems.Add(Item("odstupanje", "Neobično veliko odstupanje",
+                        $"Odstupanje za pivo tog dana je {Signed(odstupanje)} L.{detalj} Proveriti unos.",
+                        top.Select(r => r.Naziv)));
+                }
+
+                list.AddRange(dayItems);
+            }
+
+            return list;
+        }
+
+        // =========================
+        // Task 020: dani u nedelji, dopune, zaliha
+        // =========================
+
+        // Dani koji ne ulaze u proseke: sumnjivi dani (019), dan posle "bez promene" (nosi potrosnju
+        // za dva dana) i prvi nalog u bazi (nema od cega da racuna).
+        private static HashSet<int> ExcludedDays(DailyConsumptionResult daily)
+        {
+            var excluded = new HashSet<int>(daily.Days.Where(d => !d.HasPrev).Select(d => d.IdNaloga));
+            var suspicious = BuildSuspiciousDays(daily);
+
+            foreach (var s in suspicious)
+            {
+                excluded.Add(s.IdNaloga);
+                if (s.Vrsta != "bez-promene") continue;
+
+                var idx = daily.Days.FindIndex(d => d.IdNaloga == s.IdNaloga);
+                if (idx >= 0 && idx + 1 < daily.Days.Count) excluded.Add(daily.Days[idx + 1].IdNaloga);
+            }
+            return excluded;
+        }
+
+        private static readonly string[] WeekdayNames =
+            { "Ponedeljak", "Utorak", "Sreda", "Četvrtak", "Petak", "Subota", "Nedelja" };
+
+        public async Task<WeekdaysResponseDto> GetWeekdaysAsync(DateOnly from, DateOnly to)
+        {
+            var daily = await GetDailyConsumptionAsync(from, to);
+            var excluded = ExcludedDays(daily);
+
+            var valid = daily.Days.Where(d => !excluded.Contains(d.IdNaloga)).ToList();
+            var rowsByReport = daily.Rows.Where(r => !r.IsKafa)
+                .GroupBy(r => r.IdNaloga).ToDictionary(g => g.Key, g => g.ToList());
+
+            var items = Enumerable.Range(0, 7).Select(i =>
+            {
+                var days = valid.Where(d => ((int)d.Datum.DayOfWeek + 6) % 7 == i).ToList();
+                float vaga = 0, pos = 0;
+                foreach (var d in days)
+                {
+                    if (!rowsByReport.TryGetValue(d.IdNaloga, out var rows)) continue;
+                    vaga += rows.Sum(r => r.Vaga);
+                    pos += rows.Sum(r => r.Pos);
+                }
+
+                return new WeekdayDto
+                {
+                    Dan = i + 1,
+                    Naziv = WeekdayNames[i],
+                    Dana = days.Count,
+                    ProsekVaga = days.Count == 0 ? null : R(vaga / days.Count),
+                    ProsekPos = days.Count == 0 ? null : R(pos / days.Count)
+                };
+            }).ToList();
+
+            return new WeekdaysResponseDto
+            {
+                From = from,
+                To = to,
+                Iskljuceno = daily.Days.Count(d => excluded.Contains(d.IdNaloga) && d.HasPrev),
+                Days = items
+            };
+        }
+
+        public async Task<RestocksResponseDto> GetRestocksAsync(DateOnly from, DateOnly to)
+        {
+            if (from > to) throw new ArgumentException("From datum ne sme biti posle To datuma.");
+
+            var rows = await _context.Restocks.AsNoTracking()
+                .Join(_context.DailyReports.AsNoTracking(), r => r.IdNaloga, d => d.IdNaloga,
+                    (r, d) => new { r.IdPiva, r.Quantity, d.Datum })
+                .Where(x => x.Datum >= from && x.Datum <= to)
+                .ToListAsync();
+
+            var beers = (await _context.Beers.AsNoTracking().ToListAsync())
+                .ToDictionary(b => b.Id, b => (Naziv: b.NazivPiva, Tip: Norm(b.TipMerenja)));
+
+            var items = rows
+                .Where(x => beers.ContainsKey(x.IdPiva))
+                .GroupBy(x => x.IdPiva)
+                .Select(g =>
+                {
+                    var beer = beers[g.Key];
+                    var dates = g.Select(x => x.Datum).Distinct().OrderBy(d => d).ToList();
+                    float? interval = dates.Count < 2
+                        ? null
+                        : R((float)(dates[^1].DayNumber - dates[0].DayNumber) / (dates.Count - 1));
+
+                    return new RestockSummaryDto
+                    {
+                        IdPiva = g.Key,
+                        NazivPiva = beer.Naziv,
+                        TipMerenja = beer.Tip,
+                        Jedinica = Unit(beer.Tip),
+                        BrojDopuna = g.Count(),
+                        Ukupno = R(g.Sum(x => x.Quantity)),
+                        Prosek = R(g.Average(x => x.Quantity)),
+                        Poslednja = dates[^1],
+                        ProsekDanaIzmedju = interval
+                    };
+                })
+                .OrderBy(x => x.TipMerenja == "kafa").ThenByDescending(x => x.BrojDopuna).ThenBy(x => x.NazivPiva)
+                .ToList();
+
+            return new RestocksResponseDto { From = from, To = to, Items = items };
+        }
+
+        public const int StockWindowDays = 30;
+
+        // Zaliha: stanje iz poslednjeg naloga / prosecna dnevna potrosnja u poslednjih 30 dana (bez
+        // sumnjivih dana). Bure i kafa: vaga. Kesa: brojac nije kolicina u kesi, pa stanje = PROGRAM
+        // (POS) i potrosnja = POS prodato.
+        public async Task<StockResponseDto> GetStockAsync()
+        {
+            var last = await _context.DailyReports.AsNoTracking()
+                .OrderByDescending(r => r.Datum)
+                .Select(r => new { r.IdNaloga, r.Datum })
+                .FirstOrDefaultAsync();
+
+            var res = new StockResponseDto();
+            if (last == null) return res;
+
+            var from = last.Datum.AddDays(-(StockWindowDays - 1));
+            var daily = await GetDailyConsumptionAsync(from, last.Datum);
+            var excluded = ExcludedDays(daily);
+
+            var beers = await _context.Beers.AsNoTracking().Where(b => b.IsActive).ToListAsync();
+            var states = (await _context.DailyBeerStates.AsNoTracking()
+                    .Where(s => s.IdNaloga == last.IdNaloga).ToListAsync())
+                .GroupBy(s => s.IdPiva)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.IdStanja).First());
+
+            var validRows = daily.Rows.Where(r => !excluded.Contains(r.IdNaloga))
+                .GroupBy(r => r.IdPiva).ToDictionary(g => g.Key, g => g.ToList());
+
+            foreach (var b in beers)
+            {
+                var tip = Norm(b.TipMerenja);
+                if (tip != "bure" && tip != "kesa" && tip != "kafa") continue;
+                if (!states.TryGetValue(b.Id, out var st)) continue;
+
+                var stanje = tip == "kesa" ? st.StanjeUProgramu : st.Izmereno;
+                validRows.TryGetValue(b.Id, out var rows);
+                var dana = rows?.Count ?? 0;
+                var potrosnja = rows?.Sum(r => tip == "kesa" ? r.Pos : r.Vaga) ?? 0;
+                float? prosek = dana == 0 ? null : R(potrosnja / dana);
+                float? dovoljno = null;
+                if (prosek != null && prosek.Value > 0.01f) dovoljno = R(MathF.Max(stanje, 0) / prosek.Value);
+
+                res.Items.Add(new StockItemDto
+                {
+                    IdPiva = b.Id,
+                    NazivPiva = b.NazivPiva,
+                    TipMerenja = tip,
+                    Jedinica = Unit(tip),
+                    Stanje = R(stanje),
+                    ProsekDnevno = prosek,
+                    DovoljnoZaDana = dovoljno,
+                    DanaUProseku = dana
+                });
+            }
+
+            res.DatumStanja = last.Datum;
+            res.From = from;
+            res.Iskljuceno = daily.Days.Count(d => excluded.Contains(d.IdNaloga) && d.HasPrev);
+            res.Items = res.Items
+                .OrderBy(x => x.DovoljnoZaDana == null).ThenBy(x => x.DovoljnoZaDana).ThenBy(x => x.NazivPiva)
+                .ToList();
+            return res;
         }
     }
 }

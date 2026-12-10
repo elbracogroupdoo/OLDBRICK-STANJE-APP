@@ -31,6 +31,29 @@ export async function getAnalyticsTrend(from, to, bucket) {
   return data;
 }
 
+export async function getSuspiciousDays(from, to) {
+  const { data } = await httpClient.get("/api/analytics/suspicious-days", {
+    params: { from, to },
+  });
+  return data;
+}
+
+export async function getWeekdays(from, to) {
+  const { data } = await httpClient.get("/api/analytics/weekdays", { params: { from, to } });
+  return data;
+}
+
+export async function getRestocks(from, to) {
+  const { data } = await httpClient.get("/api/analytics/restocks", { params: { from, to } });
+  return data;
+}
+
+// Trenutna zaliha (ne zavisi od izabranog perioda)
+export async function getStock() {
+  const { data } = await httpClient.get("/api/analytics/stock");
+  return data;
+}
+
 export async function getInventoryDifferences(datum) {
   const { data } = await httpClient.get("/api/analytics/inventory-differences", {
     params: { datum },

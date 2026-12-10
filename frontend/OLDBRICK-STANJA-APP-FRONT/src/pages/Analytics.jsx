@@ -5,6 +5,10 @@ import {
   getAnalyticsTrend,
   getInventoryDifferences,
   getInventoryPeriods,
+  getRestocks,
+  getStock,
+  getSuspiciousDays,
+  getWeekdays,
 } from "../api/analyticsApi";
 import PeriodPicker from "../components/analytics/PeriodPicker.jsx";
 import SummaryCards from "../components/analytics/SummaryCards.jsx";
@@ -12,6 +16,11 @@ import TrendCharts from "../components/analytics/TrendCharts.jsx";
 import BeerRanking from "../components/analytics/BeerRanking.jsx";
 import KafaCard from "../components/analytics/KafaCard.jsx";
 import InventoryDifferences from "../components/analytics/InventoryDifferences.jsx";
+import SuspiciousDays from "../components/analytics/SuspiciousDays.jsx";
+import WeekdaysCard from "../components/analytics/WeekdaysCard.jsx";
+import RestocksCard from "../components/analytics/RestocksCard.jsx";
+import StockCard from "../components/analytics/StockCard.jsx";
+import { lowStockCount } from "../components/analytics/stockUtils";
 import {
   addDays,
   calendarPeriod,
@@ -31,6 +40,11 @@ const TYPES = [
   { id: "year", label: "Godina" },
   { id: "popis", label: "Popis" },
   { id: "range", label: "Opseg" },
+];
+
+const VIEWS = [
+  { id: "potrosnja", label: "Potrošnja" },
+  { id: "zaliha", label: "Zaliha" },
 ];
 
 function trendBucket(type, from, to) {
@@ -71,6 +85,24 @@ function Analytics() {
   }, []);
 
   const { periods } = periodsState;
+
+  // ----- Tab i zaliha (trenutno stanje, ne zavisi od perioda; ucitava se odmah zbog oznake na tabu) -----
+  const [view, setView] = useState("potrosnja");
+  const [stock, setStock] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getStock()
+      .then((s) => {
+        if (!cancelled) setStock(s);
+      })
+      .catch(() => {
+        if (!cancelled) setStock({ items: [] });   // "Nema podataka", ostatak Analitike radi
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // ----- Izbor perioda -----
   const [type, setType] = useState("popis");
@@ -172,6 +204,15 @@ function Analytics() {
     setRange({ from: null, to: null });
   }
 
+  // Klik na sumnjiv dan: prikaz "Dan" za taj datum
+  function openDay(datum) {
+    setType("day");
+    setAnchor(datum);
+    setPopisIdx(null);
+    setRange({ from: null, to: null });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function step(dir) {
     if (!selection) return;
     if (selection.type === "popis") {
@@ -212,9 +253,17 @@ function Analytics() {
       getAnalyticsBeers(from, to),
       selection.bucket ? getAnalyticsTrend(from, to, selection.bucket) : Promise.resolve(null),
       selection.popisDatum ? getInventoryDifferences(selection.popisDatum) : Promise.resolve(null),
+      getSuspiciousDays(from, to),
+      selection.type === "day" ? Promise.resolve(null) : getWeekdays(from, to),
+      getRestocks(from, to),
     ])
-      .then(([summary, beers, trend, differences]) => {
-        if (!cancelled) setDataState({ key, data: { summary, beers, trend, differences }, error: null });
+      .then(([summary, beers, trend, differences, suspicious, weekdays, restocks]) => {
+        if (!cancelled)
+          setDataState({
+            key,
+            data: { summary, beers, trend, differences, suspicious, weekdays, restocks },
+            error: null,
+          });
       })
       .catch((error) => {
         if (!cancelled) setDataState({ key, data: null, error });
@@ -235,13 +284,54 @@ function Analytics() {
   return (
     // -mx-8/-mt-8 poništava padding iz App.css (#root), text-left poništava centriranje
     <main className="-mx-8 -mt-8 px-4 pt-20 pb-6 text-left md:pb-10">
-      <div className="mx-auto max-w-5xl space-y-5">
+      <div className="mx-auto max-w-[1400px] space-y-5">
         <header>
           <h1 className="text-xl font-semibold text-white">Analitika</h1>
-          <p className="mt-1 text-sm text-white/60">Potrošnja piva po periodima i po popisima.</p>
+          <p className="mt-1 text-sm text-white/60">
+            {view === "zaliha"
+              ? "Koliko je ostalo i za koliko dana je dovoljno."
+              : "Potrošnja piva po periodima i po popisima."}
+          </p>
         </header>
 
-        {!periodsState.loaded && (
+        {/* Tabovi: Potrošnja (po periodima) | Zaliha (trenutno stanje) */}
+        <div role="tablist" aria-label="Prikaz" className="flex gap-1.5">
+          {VIEWS.map((v) => {
+            const active = view === v.id;
+            const low = v.id === "zaliha" ? lowStockCount(stock) : 0;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setView(v.id)}
+                className={[
+                  "inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition",
+                  active
+                    ? "bg-[#FACC15] text-[#20242B]"
+                    : "bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10",
+                ].join(" ")}
+              >
+                {v.label}
+                {low > 0 && (
+                  <span
+                    title={`${low} ${low === 1 ? "pivo ističe" : "piva ističu"} za manje od 3 dana`}
+                    className={`rounded-full px-1.5 text-[11px] font-semibold ${
+                      active ? "bg-[#20242B] text-red-300" : "bg-red-500/20 text-red-300"
+                    }`}
+                  >
+                    {low}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {view === "zaliha" && <StockCard stock={stock} />}
+
+        {view === "potrosnja" && !periodsState.loaded && (
           <div className="space-y-3">
             <Skeleton className="h-10" />
             <Skeleton className="h-28" />
@@ -249,19 +339,19 @@ function Analytics() {
           </div>
         )}
 
-        {periodsState.loaded && periodsState.error && (
+        {view === "potrosnja" && periodsState.loaded && periodsState.error && (
           <div className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-200 ring-1 ring-red-500/20">
             {errorMessage(periodsState.error)}
           </div>
         )}
 
-        {periodsState.loaded && !periodsState.error && periods.length === 0 && (
+        {view === "potrosnja" && periodsState.loaded && !periodsState.error && periods.length === 0 && (
           <div className="rounded-xl bg-white/5 px-4 py-6 text-center text-sm text-white/70 ring-1 ring-white/10">
             Još nema unetih izveštaja.
           </div>
         )}
 
-        {selection && (
+        {view === "potrosnja" && selection && (
           <>
             <PeriodPicker
               types={TYPES}
@@ -325,10 +415,11 @@ function Analytics() {
                   minPrevDays={selection.type === "day" ? 1 : 3}
                 />
 
-                <div className="grid gap-5 lg:grid-cols-2">
+                {/* Desktop: 3 kolone iste sirine; tablet: 2 (treca ispod, preko cele sirine); telefon: 1 */}
+                <div className="grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
                   <div className="space-y-5">
                     <TrendCharts trend={data.trend} />
-                    <KafaCard kafa={data.beers.kafa} />
+                    <WeekdaysCard weekdays={data.weekdays} />
                   </div>
                   <div className="space-y-5">
                     <BeerRanking
@@ -336,12 +427,22 @@ function Analytics() {
                       sort={beerSort}
                       onSort={setBeerSort}
                     />
+                  </div>
+                  <div className="grid items-start gap-5 lg:col-span-2 lg:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
+                    <RestocksCard restocks={data.restocks} />
+                    <KafaCard kafa={data.beers.kafa} />
                     <InventoryDifferences
                       differences={data.differences}
                       popisDatum={selection.popisDatum}
                     />
                   </div>
                 </div>
+
+                <SuspiciousDays
+                  key={key}
+                  days={data.suspicious}
+                  onOpenDay={selection.type === "day" ? null : openDay}
+                />
               </div>
             )}
           </>

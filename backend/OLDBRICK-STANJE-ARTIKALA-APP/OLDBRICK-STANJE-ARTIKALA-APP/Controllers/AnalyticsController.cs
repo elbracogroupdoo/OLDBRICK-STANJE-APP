@@ -65,6 +65,51 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Controllers
             }
         }
 
+        [HttpGet("suspicious-days")]
+        public async Task<IActionResult> GetSuspiciousDays([FromQuery] DateOnly from, [FromQuery] DateOnly to)
+        {
+            try
+            {
+                return Ok(await _analytics.GetSuspiciousDaysAsync(from, to));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("weekdays")]
+        public async Task<IActionResult> GetWeekdays([FromQuery] DateOnly from, [FromQuery] DateOnly to)
+        {
+            try
+            {
+                return Ok(await _analytics.GetWeekdaysAsync(from, to));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("restocks")]
+        public async Task<IActionResult> GetRestocks([FromQuery] DateOnly from, [FromQuery] DateOnly to)
+        {
+            try
+            {
+                return Ok(await _analytics.GetRestocksAsync(from, to));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("stock")]
+        public async Task<IActionResult> GetStock()
+        {
+            return Ok(await _analytics.GetStockAsync());
+        }
+
         [HttpGet("inventory-differences")]
         public async Task<IActionResult> GetInventoryDifferences([FromQuery] DateOnly datum)
         {
