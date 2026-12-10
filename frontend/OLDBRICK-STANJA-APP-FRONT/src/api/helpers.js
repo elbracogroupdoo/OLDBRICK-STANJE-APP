@@ -86,7 +86,7 @@ export async function addMoreBeerQuantity(idNaloga, items) {
 }
 
 export async function deleteDailyReport(idNaloga) {
-  if (!idNaloga) throw new error("Ovaj nalog ne postoji");
+  if (!idNaloga) throw new Error("Ovaj nalog ne postoji");
 
   await httpClient.delete(`/api/dailyreports/${idNaloga}`);
 }

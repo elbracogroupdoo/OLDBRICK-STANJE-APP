@@ -24,9 +24,9 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [x] **[feature]** Analitika: nova stranica sa statistikom po periodima i popisima — [010](010-analytics-page.md). Backend i frontend gotovi (73 testa, poklapa se sa TAB2 na DEV-u), uključujući sortiranje rang liste i opciju "Opseg". V2: dani u nedelji, dopune i trajanje bureta, upozorenja za neobičan manjak.
 - [x] **[ui]** Uklonjene stranice "Prethodni dan" i "Period" (stari linkovi vode na Analitiku) — [012](012-remove-prev-day-and-period.md). Opcija "Opseg" (Od–Do) dodata u Analitiku. Otvoreno: ispraviti `new error(...)` u `helpers.js`.
 - [x] **[ui]** Svetla/tamna tema, objašnjenja uz procente, boje tooltipa — [011](011-theme-and-tooltips.md). Otvoreno: proveriti modale i pojedinačni izveštaj u svetloj temi.
-- [ ] **[ui]** Ispraviti ostatak Vite šablona u `src/App.css` (`#root` padding i centriranje) uz proveru svih stranica.
+- [ ] **[ui]** Ispraviti ostatak Vite šablona u `src/App.css` (`#root` padding i centriranje) uz proveru svih stranica. Odloženo za redizajn (022). Uz to i 33 stare lint greške, većinom u `DailyReports.jsx`.
 - [ ] **[ui]** Popis ekrana i komponenti + pravac redizajna (dogovoriti sa vlasnikom pre rada).
-- [ ] **[chore]** Skoro svi API endpointi su javni (samo `UsersController` ima `[Authorize]`); razmotriti zaštitu uz proveru koji tokovi zavise od toga.
+- [ ] **[chore]** Skoro svi API endpointi su javni (`[Authorize]` imaju samo `UsersController` i `AnalyticsController`); razmotriti zaštitu uz proveru koji tokovi zavise od toga.
 
 ## Feature / bugovi
 Iz godišnje analize anomalija na PROD-u (predloženi redosled: 014 → 015 → 016 → 017 → 019; 018 po odluci vlasnika):
@@ -40,9 +40,9 @@ Iz godišnje analize anomalija na PROD-u (predloženi redosled: 014 → 015 → 
 
 ## Za čišćenje posle istrage na PROD-u
 - [ ] Opozvati Supabase access token i ukloniti MCP: `claude mcp remove supabase-prod`.
-- [ ] Rotirati DB lozinku (stara je bila u logovima), anonimni `/api/auth/hash` proveriti.
-- [ ] `helpers.js` `deleteDailyReport`: `throw new error(...)` → `new Error(...)`.
+- [ ] Rotirati DB lozinku (stara je bila u logovima; nova ide samo u varijablu na hostingu, vidi [021](021-prod-secrets-out-of-appsettings.md)), anonimni `/api/auth/hash` proveriti.
+- [x] `helpers.js` `deleteDailyReport`: `throw new error(...)` → `new Error(...)` — [022](022-small-cleanups.md).
 - [ ] Svetla tema: proveriti modale i pojedinačni izveštaj; Calendar prikazuje ćirilični mesec (sr-RS).
 
 ## Čišćenje
-- [ ] **[chore]** Ukloniti `WeatherForecast.cs` i šablonski `copilot-instructions.md`.
+- [x] **[chore]** Sitna čišćenja — [022](022-small-cleanups.md): obrisani `WeatherForecast.cs` i šablonski `copilot-instructions.md`, `appsettings.Development.json` se ne objavljuje, iz `App.css` obrisane nekorišćene klase. Otvoreno: obrisati `appsettings.Development.json` sa servera.
