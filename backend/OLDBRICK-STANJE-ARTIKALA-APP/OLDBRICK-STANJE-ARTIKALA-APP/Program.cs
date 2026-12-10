@@ -24,6 +24,18 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP
          ?? builder.Configuration["ConnectionStrings:DefaultConnection"]
          ?? builder.Configuration["DATABASE_URL"];
 
+            // Ne pokreci se sa pogresnom konfiguracijom (task 021)
+            var configErrors = StartupConfigGuard.Validate(
+                builder.Configuration.GetConnectionString("DefaultConnection"),
+                builder.Configuration["Jwt:Key"],
+                builder.Environment.IsDevelopment());
+            if (configErrors.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Neispravna konfiguracija ({builder.Environment.EnvironmentName}):\n - " +
+                    string.Join("\n - ", configErrors));
+            }
+
             Console.WriteLine("=== EFFECTIVE DB SETTINGS (local) ===");
 
             try

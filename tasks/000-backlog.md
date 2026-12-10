@@ -6,7 +6,7 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [x] **[chore]** Poređenje DEV šeme sa EF entitetima — [001](001-db-schema-diff.md). Otvoreno: RLS isključen na 6 tabela, nema unique na `users.username`.
 - [x] **[bug]** Proveriti `httpClient.js` — `"Bearer" + token` (fali razmak) — [002](002-bearer-and-connstring.md).
 - [x] **[chore]** Prestati ispisivati connection string u `Program.cs` — [002](002-bearer-and-connstring.md).
-- [ ] **[chore]** Podesiti da `appsettings.json` ne nosi PROD kredencijale (env varijable na hostingu), da lokalni run ne može slučajno da pogodi PROD.
+- [x] **[chore]** Podesiti da `appsettings.json` ne nosi PROD kredencijale (env varijable na hostingu), da lokalni run ne može slučajno da pogodi PROD — [021](021-prod-secrets-out-of-appsettings.md). PROD vrednosti su u varijablama na runasp.net, lokalni `appsettings.json` je prazan, provera pri pokretanju radi (103 testa). Otvoreno: proveriti PROD posle sledećeg deploy-a.
 
 ## Testovi
 - [x] **[test]** Test infrastruktura (xUnit + EF InMemory) i testovi za nalaze iz 003 — [004](004-test-infrastructure.md). 18 zelenih, 4 preskočena (nalazi 1, 3, 4, 6).
@@ -34,8 +34,9 @@ Iz godišnje analize anomalija na PROD-u (predloženi redosled: 014 → 015 → 
 - [x] **[feature]** Upozorenje: brojač kese skočio, POS nije (nedostaje Pranje) — [015](015-warn-counter-jump-without-pos.md). Pravilo: višak ≥ 10 L i ≥ 40% brojača (PROD 2026: 16 upozorenja, bez lažnih). Provereno u UI.
 - [x] **[feature]** Upozorenje: dan bez promene — [016](016-warn-no-change-day.md). Potvrda pri čuvanju kad su sva piva ista kao juče (PROD 2026: samo 25.10.). Provereno u UI.
 - [x] **[feature]** Upozorenje: unos liči na popis, a popis nije evidentiran — [017](017-warn-looks-like-inventory.md). ≥ 3 bureta POS = vaga, a juče nisu (PROD 2026: samo 26.10.). Provereno u UI.
-- [ ] **[chore]** Ispravka podataka za 4 dana bez Pranja (05.02., 17.03., 28.04., 18.06.) + popisi neaktivnih kesa; odluka vlasnika — [018](018-prod-data-correction-pranje-days.md).
-- [ ] **[feature]** Analitika V2: lista sumnjivih dana, dani u nedelji, dopune/trajanje bureta — [019](019-analytics-day-warnings.md).
+- [x] **[chore]** Ispravka podataka za 4 dana bez Pranja (05.02., 17.03., 28.04., 18.06.) + popisi neaktivnih kesa — [018](018-prod-data-correction-pranje-days.md). **Odluka: PROD podaci se ne menjaju**, fokus je prevencija (013–017 pokrivaju sve slučajeve).
+- [x] **[feature]** Analitika V2: lista sumnjivih dana — [019](019-analytics-day-warnings.md). Kartica na dnu Analitike (otvara se klikom), 85 testova zeleno. Provereno u UI.
+- [x] **[feature]** Analitika V2: dani u nedelji, dopune/trajanje bureta, zaliha — [020](020-analytics-weekdays-kegs.md). Tabovi „Potrošnja | Zaliha“, 3 kolone na desktopu, 93 testa zeleno. Provereno u UI.
 
 ## Za čišćenje posle istrage na PROD-u
 - [ ] Opozvati Supabase access token i ukloniti MCP: `claude mcp remove supabase-prod`.
