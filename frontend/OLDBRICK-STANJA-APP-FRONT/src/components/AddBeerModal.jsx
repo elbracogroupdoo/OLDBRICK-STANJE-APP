@@ -39,7 +39,12 @@ export default function AddBeerModal({ isOpen, onClose, onBeerCreated }) {
 
       onClose();
     } catch (err) {
-      setError(err?.response?.data || "Greška prilikom dodavanja piva.");
+      // Backend vraca tekst (npr. "Pivo vec postoji") ili objekat { message } / { title };
+      // objekat se ne sme direktno prikazati u JSX-u (task 023)
+      const data = err?.response?.data;
+      const message =
+        typeof data === "string" && data.trim() ? data : data?.message || data?.title;
+      setError(message || "Greška prilikom dodavanja piva.");
     } finally {
       setLoading(false);
     }

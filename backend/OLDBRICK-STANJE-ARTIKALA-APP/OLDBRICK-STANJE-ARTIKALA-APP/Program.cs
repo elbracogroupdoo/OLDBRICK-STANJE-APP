@@ -170,15 +170,31 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP
 
             var app = builder.Build();
 
-            app.UseDeveloperExceptionPage();
+            // Detaljne greske samo lokalno; na PROD-u kratka poruka, detalji idu u log servera (task 023)
+            if (app.Environment.IsDevelopment())
+            {
+                app.UseDeveloperExceptionPage();
+            }
+            else
+            {
+                app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                    await context.Response.WriteAsJsonAsync(new { message = "Došlo je do greške na serveru." });
+                }));
+            }
 
             app.UseRouting();
 
             // CORS mora posle routing-a, pre auth
             app.UseCors(corsPolicyName);
 
-            app.UseSwagger();
-            app.UseSwaggerUI();
+            // Swagger samo lokalno (task 023)
+            if (app.Environment.IsDevelopment())
+            {
+                app.UseSwagger();
+                app.UseSwaggerUI();
+            }
 
             app.UseAuthentication();
             app.UseAuthorization();
