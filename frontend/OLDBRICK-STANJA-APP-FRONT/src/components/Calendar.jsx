@@ -37,10 +37,12 @@ function formatSr(iso) {
   return d ? `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}.` : "-";
 }
 
-const RING_R = 21;
-const RING_C = 2 * Math.PI * RING_R;
+// Okvir zaobljenog kvadratica (viewBox 48x48), pocinje na sredini gornje ivice (12h)
+// i ide u smeru kazaljke. pathLength=100, pa je dashoffset = 100 - progress.
+const TILE_PATH =
+  "M24 1.5 H36 A10.5 10.5 0 0 1 46.5 12 V36 A10.5 10.5 0 0 1 36 46.5 H12 A10.5 10.5 0 0 1 1.5 36 V12 A10.5 10.5 0 0 1 12 1.5 Z";
 
-// Kruzic oko datuma dok se kreira nalog: krece od 12h i puni se u smeru kazaljke.
+// Okvir oko datuma dok se kreira nalog: krece od 12h i puni se u smeru kazaljke.
 function DayRing({ status, onFinished }) {
   const [progress, setProgress] = useState(0);
   const startRef = useRef(0);
@@ -82,28 +84,19 @@ function DayRing({ status, onFinished }) {
   return (
     <svg
       viewBox="0 0 48 48"
-      className="pointer-events-none absolute inset-0 m-auto h-11 w-11 sm:h-12 sm:w-12"
+      className="pointer-events-none absolute inset-0 m-auto h-10 w-10 sm:h-12 sm:w-12"
       aria-hidden="true"
     >
-      <circle
-        cx="24"
-        cy="24"
-        r={RING_R}
-        fill="none"
-        strokeWidth="3"
-        className="stroke-white/15"
-      />
-      <circle
-        cx="24"
-        cy="24"
-        r={RING_R}
+      <path d={TILE_PATH} fill="none" strokeWidth="3" className="stroke-white/15" />
+      <path
+        d={TILE_PATH}
+        pathLength="100"
         fill="none"
         stroke={color}
         strokeWidth="3"
         strokeLinecap="round"
-        strokeDasharray={RING_C}
-        strokeDashoffset={RING_C * (1 - progress / 100)}
-        transform="rotate(-90 24 24)"
+        strokeDasharray="100"
+        strokeDashoffset={100 - progress}
       />
     </svg>
   );
@@ -324,15 +317,15 @@ function Calendar({
             const isMarked = markedMap.has(iso) && !isRingHere;
             const isInventoryReset = inventoryResetSet.has(iso);
 
-            const circle = [
-              "relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full text-sm sm:text-base transition",
+            const tile = [
+              "relative inline-flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl text-sm sm:text-base transition",
               isSelected
                 ? "bg-[#FACC15] text-black font-semibold shadow-md shadow-[#FACC15]/20"
                 : isInventoryReset
                   ? "bg-blue-500 text-white font-medium"
                   : isMarked
                     ? "bg-emerald-500/20 text-green-300 font-medium ring-1 ring-emerald-400/40"
-                    : "text-white/85 group-hover:bg-white/10",
+                    : "bg-white/5 text-white/85 group-hover:bg-white/10",
               !isSelected && isToday ? "ring-2 ring-[#FACC15]/70" : "",
               poppedDate === iso ? "cal-pop" : "",
             ].join(" ");
@@ -346,7 +339,7 @@ function Calendar({
                 aria-label={formatSr(iso)}
                 aria-pressed={isSelected}
               >
-                <span className={circle}>
+                <span className={tile}>
                   {d.getDate()}
                   {isMarked && !isInventoryReset && (
                     <span
@@ -384,15 +377,15 @@ function Calendar({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-white/60">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/40 ring-1 ring-emerald-400/60" />
+              <span className="h-2.5 w-2.5 rounded-[3px] bg-emerald-500/40 ring-1 ring-emerald-400/60" />
               Nalog
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
+              <span className="h-2.5 w-2.5 rounded-[3px] bg-blue-500" />
               Popis
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full ring-2 ring-[#FACC15]/70" />
+              <span className="h-2.5 w-2.5 rounded-[3px] ring-2 ring-[#FACC15]/70" />
               Danas
             </span>
           </div>

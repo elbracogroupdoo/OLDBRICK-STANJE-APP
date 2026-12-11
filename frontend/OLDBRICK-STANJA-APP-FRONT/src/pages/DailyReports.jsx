@@ -276,6 +276,7 @@ function DailyReports() {
 
         <SaveDailyReportStates
           idNaloga={idNaloga}
+          datum={datum}
           onDelete={handleDeleteNalog}
           refreshKey={refreshKey}
           onSaved={() => setRefreshKey((k) => k + 1)}

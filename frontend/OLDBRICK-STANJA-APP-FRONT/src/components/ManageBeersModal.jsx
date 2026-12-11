@@ -7,6 +7,7 @@ import {
 } from "../api/helpers";
 import { btn } from "./ui/buttons";
 import { ModalHeader, modalBackdrop, modalPanel } from "./ui/modal";
+import ConfirmModal from "./ui/ConfirmModal";
 import { Minus, Plus, Save, Trash2, Settings2, CheckCircle2 } from "lucide-react";
 
 const MAX_TOCILICA = 8;
@@ -28,6 +29,7 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [deleteError, setDeleteError] = useState(null); // { id, message }
+  const [beerToDelete, setBeerToDelete] = useState(null); // pivo u prozoru za potvrdu
 
   useEffect(() => {
     if (!isOpen) return;
@@ -71,11 +73,14 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
     );
   }
 
-  async function handleDelete(beer) {
-    const ok = window.confirm(
-      `Obrisati pivo "${beer.nazivPiva}"? Ovo se ne može poništiti.`,
-    );
-    if (!ok) return;
+  function handleDelete(beer) {
+    setDeleteError(null);
+    setBeerToDelete(beer);
+  }
+
+  async function handleConfirmDelete() {
+    const beer = beerToDelete;
+    if (!beer) return;
 
     try {
       setDeletingId(beer.id);
@@ -85,6 +90,7 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
       await deleteBeer(beer.id);
 
       setBeers((prev) => prev.filter((b) => b.id !== beer.id));
+      setBeerToDelete(null);
       onSaved?.();
     } catch (err) {
       console.error(err);
@@ -245,11 +251,6 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
                       točilica", inače se za nju računa potrošnja 0.
                     </div>
                   )}
-                  {deleteError?.id === beer.id && (
-                    <div className="mt-2 rounded border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                      {deleteError.message}
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -289,6 +290,28 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={!!beerToDelete}
+        title="Obrisati pivo?"
+        message={
+          <>
+            Pivo{" "}
+            <span className="font-semibold">{beerToDelete?.nazivPiva}</span>{" "}
+            biće obrisano.
+          </>
+        }
+        details="Može se obrisati samo pivo bez istorije (nalozi, popisi, dopune); takvo pivo se umesto toga deaktivira. Ovo se ne može poništiti."
+        confirmLabel="Obriši pivo"
+        busy={!!beerToDelete && deletingId === beerToDelete.id}
+        error={
+          beerToDelete && deleteError?.id === beerToDelete.id
+            ? deleteError.message
+            : ""
+        }
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setBeerToDelete(null)}
+      />
     </div>
   );
 }

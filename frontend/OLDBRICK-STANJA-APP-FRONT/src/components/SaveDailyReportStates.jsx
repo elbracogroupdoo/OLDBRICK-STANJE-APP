@@ -17,6 +17,8 @@ import {
 import ProsutoKantaForm from "./ProsutoKantaForm";
 import AddQuantityBatch from "./AddQuantityBatch";
 import { btn, closeBtn } from "./ui/buttons";
+import ConfirmModal from "./ui/ConfirmModal";
+import SaveProgress from "./ui/SaveProgress";
 import { ClipboardPen, Pencil, Trash2, PackagePlus, Eraser, Save, X } from "lucide-react";
 import {
   checkKesaCounter,
@@ -34,7 +36,20 @@ import {
   inventoryLikeText,
 } from "../utils/dayCheck";
 
-function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
+// "2026-12-10" -> "10.12.2026."
+function formatDatum(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  return `${d}.${m}.${y}.`;
+}
+
+function SaveDailyReportStates({
+  idNaloga,
+  datum,
+  onDelete,
+  onSaved,
+  refreshKey,
+}) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [values, setValues] = useState({});
@@ -49,6 +64,11 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
   const [dayBeforeState, setDayBeforeState] = useState([]);
   const [prevMap, setPrevMap] = useState({});
   const [statusPopupOpen, setStatusPopupOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [confirmAsk, setConfirmAsk] = useState(null); // upozorenje pri cuvanju (027)
+  const [saveProgress, setSaveProgress] = useState(null); // null | "running" | "done"
 
   console.log("SaveDailyReportStates refreshKey:", refreshKey);
 
@@ -120,9 +140,20 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     setPrevMap(Object.fromEntries(arr.map((x) => [x.idPiva, x])));
   }
 
+  // Upozorenja pri cuvanju idu kroz ConfirmModal (027) umesto window.confirm.
+  // Vraca Promise<boolean>: true = korisnik je potvrdio.
+  function askConfirm(opts) {
+    return new Promise((resolve) => setConfirmAsk({ ...opts, resolve }));
+  }
+
+  function answerConfirm(ok) {
+    confirmAsk?.resolve(ok);
+    setConfirmAsk(null);
+  }
+
   // Brojac kese manji od jucerasnjeg (013) ili skocio bez prodaje na POS-u (015):
   // pitaj pre cuvanja (verovatno nedostaje "Pranje")
-  function confirmCounterDecreases() {
+  async function confirmCounterDecreases() {
     const problems = [];
     const jumps = [];
     for (const b of displayArticles) {
@@ -143,18 +174,23 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
 
     const parts = [];
     if (problems.length > 0) {
-      parts.push("Brojač je manji od jučerašnjeg:", "", problems.join("\n"), "", COUNTER_HINT, "");
+      parts.push("Brojač je manji od jučerašnjeg:", problems.join("\n"), "", COUNTER_HINT, "");
     }
     if (jumps.length > 0) {
-      parts.push("Brojač je porastao mnogo više nego što je POS prodao:", "", jumps.join("\n"), "", JUMP_HINT, "");
+      parts.push("Brojač je porastao mnogo više nego što je POS prodao:", jumps.join("\n"), "", JUMP_HINT, "");
     }
-    parts.push("Da li ipak želiš da sačuvaš?");
 
-    return window.confirm(parts.join("\n"));
+    return askConfirm({
+      title: "Proveri brojače",
+      message: parts.join("\n").trim(),
+      details: "Da li ipak želiš da sačuvaš?",
+      confirmLabel: "Ipak sačuvaj",
+      cancelLabel: "Vrati se",
+    });
   }
 
   // Nijedno pivo se nije pomerilo od juce (016): pitaj da li je dan zaista bez potrosnje
-  function confirmNoChangeDay() {
+  async function confirmNoChangeDay() {
     const noChange = isNoChangeDay(
       displayArticles.map((b) => ({
         tapCount: getTapCount(b),
@@ -162,11 +198,17 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
         prev: prevMap[b.id],
       })),
     );
-    return !noChange || window.confirm(NO_CHANGE_TEXT);
+    if (!noChange) return true;
+    return askConfirm({
+      title: "Dan bez potrošnje?",
+      message: NO_CHANGE_TEXT,
+      confirmLabel: "Da, sačuvaj",
+      cancelLabel: "Vrati se",
+    });
   }
 
   // Vise bureta ima POS = vaga, a juce nisu (017): verovatno popis koji nije evidentiran
-  function confirmInventoryLike() {
+  async function confirmInventoryLike() {
     const names = inventoryLikeBeers(
       displayArticles.map((b) => ({
         naziv: b.nazivPiva,
@@ -175,13 +217,19 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
         prev: prevMap[b.id],
       })),
     );
-    return names.length === 0 || window.confirm(inventoryLikeText(names));
+    if (names.length === 0) return true;
+    return askConfirm({
+      title: "Da li je danas rađen popis?",
+      message: inventoryLikeText(names),
+      confirmLabel: "Nije, sačuvaj",
+      cancelLabel: "Jeste, ne čuvaj",
+    });
   }
 
   async function handleSave() {
-    if (!confirmCounterDecreases()) return;
-    if (!confirmNoChangeDay()) return;
-    if (!confirmInventoryLike()) return;
+    if (!(await confirmCounterDecreases())) return;
+    if (!(await confirmNoChangeDay())) return;
+    if (!(await confirmInventoryLike())) return;
 
     for (const b of displayArticles) {
       const n = getTapCount(b);
@@ -197,6 +245,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
 
     setLoading(true);
     setStatusMessage("");
+    setSaveProgress("running");
     const debugAllFields = displayArticles.map((b) => {
       const v = values[b.id];
 
@@ -259,6 +308,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
         const proKanta = Number(rawProsuto);
 
         if (!Number.isFinite(proKanta) || proKanta < 0) {
+          setSaveProgress(null);
           setStatusType("error");
           setStatusMessage("Prosuto (kanta) mora biti broj >= 0.");
           return;
@@ -288,9 +338,14 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
 
       setStatusType("SUCCESS");
       setStatusMessage("SAČUVANO USPEŠNO");
-      setStatusPopupOpen(true);
+      // umesto popup-a "Uspeh": krug se dopuni i prikaze kvacicu, a forma se zatvara (027)
+      setSaveProgress("done");
+      setShowModal(false);
+      // osvezi uneta stanja da "Unesi dnevno stanje" postane iskljuceno (nema duplog unosa)
+      refreshStates().catch(console.error);
       setTimeout(() => setStatusMessage(""), 3000);
     } catch (err) {
+      setSaveProgress(null);
       // najbitnije: loguj server response ako postoji (axios)
       console.error(
         "[SAVE] FAILED:",
@@ -306,24 +361,29 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     }
   }
 
-  async function handleDelete() {
-    const ok = window.confirm(
-      "Da li ste sigurni da želite da obrišete ovaj nalog?",
-    );
-    if (!ok) return;
+  function handleDelete() {
+    setDeleteError("");
+    setConfirmDeleteOpen(true);
+  }
 
+  async function handleConfirmDelete() {
     try {
+      setDeleting(true);
+      setDeleteError("");
       await onDelete(idNaloga);
+      setConfirmDeleteOpen(false);
       setMsg("Nalog je obrisan uspešno!");
     } catch (error) {
       console.error(error);
-      setMsg("Greška pri brisanju naloga.");
+      setDeleteError("Greška pri brisanju naloga. Pokušaj ponovo.");
+    } finally {
+      setDeleting(false);
     }
   }
   async function handleUpdateSave() {
-    if (!confirmCounterDecreases()) return;
-    if (!confirmNoChangeDay()) return;
-    if (!confirmInventoryLike()) return;
+    if (!(await confirmCounterDecreases())) return;
+    if (!(await confirmNoChangeDay())) return;
+    if (!(await confirmInventoryLike())) return;
 
     console.log("[BTN] handleSave CALLED", { idNaloga, mode });
     console.log("[BTN] handleUpdateSave CALLED", { idNaloga, mode });
@@ -333,6 +393,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
     try {
       setLoading(true);
       setMsg("");
+      setSaveProgress("running");
 
       const payload = Object.entries(values).map(([idPiva, v]) => {
         const taps = parseTocilice(v);
@@ -369,6 +430,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
         const proKanta = Number(raw);
 
         if (!Number.isFinite(proKanta) || proKanta < 0) {
+          setSaveProgress(null);
           setMsg("Prosuto mora biti broj >= 0 ");
           return;
         }
@@ -387,11 +449,12 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
 
       onSaved?.();
       setStatusType("SUCCESS");
-      setStatusPopupOpen(true);
+      setSaveProgress("done");
       setMsg("Izmenjeno i preračunato");
       setShowModal(false);
     } catch (e) {
       console.error(e);
+      setSaveProgress(null);
       setMsg("Greška pri izmeni");
       setStatusType("error");
       setStatusPopupOpen(true);
@@ -542,6 +605,48 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
           Obriši nalog
         </button>
       </div>
+
+      <ConfirmModal
+        open={confirmDeleteOpen}
+        title="Obrisati nalog?"
+        message={
+          datum ? (
+            <>
+              Nalog za <span className="font-semibold">{formatDatum(datum)}</span>{" "}
+              biće obrisan.
+            </>
+          ) : (
+            "Izabrani nalog biće obrisan."
+          )
+        }
+        details="Brišu se i uneta stanja i dodate količine za taj dan. Ovo se ne može poništiti."
+        confirmLabel="Obriši nalog"
+        busy={deleting}
+        error={deleteError}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
+
+      <ConfirmModal
+        open={!!confirmAsk}
+        variant="warning"
+        title={confirmAsk?.title}
+        message={confirmAsk?.message}
+        details={confirmAsk?.details}
+        confirmLabel={confirmAsk?.confirmLabel}
+        cancelLabel={confirmAsk?.cancelLabel}
+        onConfirm={() => answerConfirm(true)}
+        onCancel={() => answerConfirm(false)}
+      />
+
+      {saveProgress ? (
+        <SaveProgress
+          status={saveProgress}
+          runningText={mode === "edit" ? "Čuvam izmene…" : "Upisujem stanje…"}
+          doneText={mode === "edit" ? "Izmene sačuvane" : "Stanje upisano"}
+          onFinished={() => setSaveProgress(null)}
+        />
+      ) : null}
 
       {/* MODAL */}
       {showModal && (

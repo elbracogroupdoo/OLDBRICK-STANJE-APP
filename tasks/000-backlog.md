@@ -20,6 +20,9 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 
 ## UI redizajn
 - [x] **[ui]** Moderniji kalendar i dugmad na Unosu, kružić (0–100%, od 12h u smeru kazaljke) pri kreiranju naloga — [025](025-calendar-and-buttons-refresh.md). Kalendar sada piše mesec latinicom.
+- [x] **[ui]** Prozor za potvrdu brisanja naloga i piva u stilu aplikacije, umesto `window.confirm` — [026](026-delete-nalog-confirm-modal.md).
+- [x] **[ui]** Upozorenja pri čuvanju stanja u prozoru (umesto `window.confirm`) i zeleni krug sa kvačicom pri upisu stanja — [027](027-save-warnings-and-progress-ring.md).
+- [x] **[ui]** Kalendar: kvadratići sa razmakom umesto krugova; okvir kvadratića se puni pri kreiranju naloga — [028](028-calendar-square-tiles.md).
 - [x] **[feature]** Upozorenje kad je brojač kese manji od jučerašnjeg (prevencija greške od 26.08. na PROD-u) — [013](013-counter-decrease-warning.md).
 - [x] **[ui]** Mobilni donji meni umesto hamburgera — [009](009-mobile-bottom-nav.md) (3 stavke: Početna, Unesi, Analitika).
 - [x] **[feature]** Analitika: nova stranica sa statistikom po periodima i popisima — [010](010-analytics-page.md). Backend i frontend gotovi (73 testa, poklapa se sa TAB2 na DEV-u), uključujući sortiranje rang liste i opciju "Opseg". V2: dani u nedelji, dopune i trajanje bureta, upozorenja za neobičan manjak.
