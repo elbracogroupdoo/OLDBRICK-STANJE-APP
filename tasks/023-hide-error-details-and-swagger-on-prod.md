@@ -1,5 +1,5 @@
 # 023 — Bez detaljnih grešaka i Swagger-a na PROD-u
-Tip: chore (bezbednost) | Status: gotovo (čeka deploy) | Okruženje: DEV
+Tip: chore (bezbednost) | Status: gotovo (provereno na PROD-u 2026-12-10) | Okruženje: DEV
 
 ## Problem
 `Program.cs` je uvek uključivao `UseDeveloperExceptionPage()` i Swagger, pa i na PROD-u:
@@ -25,4 +25,4 @@ Ukupno 108/108.
 Ručno: backend pokrenut u Production režimu sa nedostupnom bazom. `/swagger` → 404; greška → 500 JSON sa `Access-Control-Allow-Origin` za Vercel, pa frontend može da pročita poruku. U logu servera ostaje pun `NpgsqlException`.
 
 ## Otvoreno
-- [ ] Posle deploy-a proveriti `https://<backend>.runasp.net/swagger` (treba 404) i da aplikacija radi normalno.
+- [x] Posle deploy-a proveriti `https://<backend>.runasp.net/swagger` (treba 404) i da aplikacija radi normalno.

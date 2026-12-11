@@ -1,5 +1,5 @@
 # 024 — Sesija traje dok se korisnik ne odjavi
-Tip: feature | Status: gotovo (čeka deploy) | Okruženje: DEV
+Tip: feature | Status: gotovo (deploy 2026-12-10) | Okruženje: DEV
 
 ## Problem
 Korisnik se stalno ponovo prijavljuje, a kad ode na Analitiku, sesija se prekine.

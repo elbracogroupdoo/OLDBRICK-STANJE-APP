@@ -1,5 +1,5 @@
 # 022 — Sitna čišćenja
-Tip: chore | Status: gotovo (čeka korak na serveru) | Okruženje: DEV
+Tip: chore | Status: gotovo | Okruženje: DEV
 
 ## Odluka vlasnika (2026-12-10)
 U ovaj task idu samo izmene bez vidljive promene u aplikaciji. `#root` iz `App.css` i stare lint greške ostaju za redizajn.
