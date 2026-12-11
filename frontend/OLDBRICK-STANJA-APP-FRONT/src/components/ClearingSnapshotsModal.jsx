@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { getAllArticles } from "../api/helpers"; // ispravi putanju
 import CleaningSnapshotsForm from "./ClearingSnapshots";
+import { ModalHeader, modalBackdrop, modalPanel } from "./ui/modal";
+import { Droplets } from "lucide-react";
+import ClipLoader from "react-spinners/ClipLoader";
 
 function CleaningSnapshotsModal({
   open,
@@ -46,25 +49,21 @@ function CleaningSnapshotsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      />
+      <div className={modalBackdrop} onClick={onClose} />
 
-      <div className="relative z-10 w-[92%] max-w-lg rounded-xl bg-[#1f2937] p-6 shadow-2xl">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-white font-semibold text-lg">Pranje točilica</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-gray-400 hover:text-white text-xl"
-          >
-            ✕
-          </button>
-        </div>
+      <div className={`${modalPanel} max-h-[85dvh] max-w-lg overflow-y-auto`}>
+        <ModalHeader
+          icon={<Droplets size={20} />}
+          title="Pranje točilica"
+          subtitle="Početni brojač posle pranja, za BROJAČ piva"
+          onClose={onClose}
+        />
 
         {loading ? (
-          <div className="text-white/60 text-sm">Učitavam piva…</div>
+          <div className="flex items-center gap-2 text-sm text-white/60">
+            <ClipLoader size={16} color="#FACC15" />
+            Učitavam piva…
+          </div>
         ) : loadError ? (
           <div className="text-sm text-red-400">{loadError}</div>
         ) : (

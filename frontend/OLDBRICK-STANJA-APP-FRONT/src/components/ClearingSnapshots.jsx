@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { upsertCleaningSnapshotsBatch } from "../api/helpers";
+import { btn } from "./ui/buttons";
+import { Save } from "lucide-react";
 
 function CleaningSnapshotsForm({
   idNaloga,
@@ -72,7 +74,11 @@ function CleaningSnapshotsForm({
 
   return (
     <div className="space-y-3">
-      <div className="text-sm font-semibold text-white">Pranje točilica</div>
+      {isReportCalculated && (
+        <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          Izmene su dozvoljene samo za nalog koji nije sačuvan!
+        </div>
+      )}
 
       <div className="space-y-3">
         {beers.map((b) => {
@@ -82,9 +88,9 @@ function CleaningSnapshotsForm({
           return (
             <div
               key={b.idPiva}
-              className="rounded-lg border border-white/10 p-3"
+              className="rounded-xl border border-white/10 bg-white/5 p-3"
             >
-              <div className="mb-2 text-slate-200 font-medium">{b.naziv}</div>
+              <div className="mb-2 font-semibold text-white">{b.naziv}</div>
 
               <div className="space-y-2">
                 {taps.map((t) => (
@@ -92,7 +98,7 @@ function CleaningSnapshotsForm({
                     key={t}
                     className="flex items-center justify-between gap-3"
                   >
-                    <div className="text-sm text-slate-400">
+                    <div className="text-sm text-white/60">
                       {n > 1 ? `Točilica ${t}` : "Brojač"}
                     </div>
 
@@ -100,7 +106,7 @@ function CleaningSnapshotsForm({
                       type="number"
                       min="0"
                       step="0.01"
-                      className="w-28 rounded-md bg-slate-900 px-3 py-2 text-slate-100 outline-none ring-1 ring-slate-700"
+                      className="h-11 w-32 rounded-xl border border-white/10 bg-white/5 px-3 text-right text-white tabular-nums outline-none transition placeholder:text-white/35 focus:border-[#FACC15]/60 focus:ring-2 focus:ring-[#FACC15]/25"
                       value={values[`${b.idPiva}:${t}`] ?? ""}
                       onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) =>
@@ -116,22 +122,21 @@ function CleaningSnapshotsForm({
         })}
       </div>
 
-      {error ? <div className="text-sm text-red-400">{error}</div> : null}
+      {error ? (
+        <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          {error}
+        </div>
+      ) : null}
 
       <button
         type="button"
         onClick={handleSubmit}
         disabled={!canSubmit || loading || isReportCalculated}
-        className="rounded-lg bg-yellow-400 px-4 py-2 font-semibold text-black disabled:opacity-50"
+        className={`w-full ${btn("primary", "lg")}`}
       >
+        <Save size={18} />
         {loading ? "Čuvam..." : "Sačuvaj pranje"}
       </button>
-
-      {isReportCalculated && (
-        <div className="mt-2 text-xs text-red-600">
-          Izmene su dozvoljene samo za nalog koji nije sačuvan!
-        </div>
-      )}
     </div>
   );
 }

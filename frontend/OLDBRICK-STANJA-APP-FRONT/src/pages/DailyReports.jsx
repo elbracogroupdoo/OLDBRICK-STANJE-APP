@@ -7,12 +7,41 @@ import {
   createInventoryReset,
   deleteDailyReport,
   getKesaItemsForDate,
-  getAllArticles,
 } from "../api/helpers";
 import SaveDailyReportStates from "../components/SaveDailyReportStates";
 import CleaningSnapshotsModal from "../components/ClearingSnapshotsModal";
 import AddBeerModal from "../components/AddBeerModal";
 import ManageBeersModal from "../components/ManageBeersModal";
+import {
+  Droplets,
+  Plus,
+  Settings2,
+  ClipboardCheck,
+  CheckCircle2,
+} from "lucide-react";
+import { btn } from "../components/ui/buttons";
+import {
+  ModalHeader,
+  modalBackdrop,
+  modalPanel,
+  inputCls,
+  labelCls,
+} from "../components/ui/modal";
+
+function ActionButton({ icon, label, onClick, disabled, title }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={btn("secondary")}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+}
 
 function DailyReports() {
   const [datum, setDatum] = useState("");
@@ -31,11 +60,10 @@ function DailyReports() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [pending, setPending] = useState(0);
   const [isCleaningOpen, setIsCleaningOpen] = useState(false);
-  const [kesaBeers, setKesaBeers] = useState([]);
-  const [articlesLoading, setArticlesLoading] = useState(false);
   const [isReportCalculated, setIsReportCalculated] = useState(false);
   const [isAddBeerModalOpen, setIsAddBeerModalOpen] = useState(false);
   const [isManageBeersModalOpen, setIsManageBeersModalOpen] = useState(false);
+  const [creating, setCreating] = useState(null); // { datum, status: "running" | "done" | "error" }
 
   const begin = () => setPending((p) => p + 1);
   const end = () => setPending((p) => Math.max(0, p - 1));
@@ -47,6 +75,12 @@ function DailyReports() {
     console.log("refreshKey changed:", refreshKey);
   }, [refreshKey]);
 
+  // Kruzic na kalendaru zavrsava samo za datum za koji je i pokrenut
+  // (korisnik je u medjuvremenu mogao da klikne drugi datum).
+  function finishCreating(datum, status) {
+    setCreating((c) => (c?.datum === datum ? { ...c, status } : c));
+  }
+
   async function handleGetOrCreateNalog(datum) {
     try {
       const existing = await getNalogByDate(datum);
@@ -56,6 +90,7 @@ function DailyReports() {
         setIdNaloga(existing.idNaloga);
 
         setCalendarPatch({ type: "add", datum, idNaloga: existing.idNaloga });
+        finishCreating(datum, "done");
 
         return;
       }
@@ -66,8 +101,10 @@ function DailyReports() {
 
       //  odmah obojimo datum
       setCalendarPatch({ type: "add", datum, idNaloga: res.idNaloga });
+      finishCreating(datum, "done");
     } catch (err) {
       console.error(err);
+      finishCreating(datum, "error");
     }
   }
   async function handleDeleteNalog(idNaloga) {
@@ -78,14 +115,19 @@ function DailyReports() {
 
       setCalendarPatch({ type: "remove", idNaloga });
       setIdNaloga(null);
+      // Obrisan nalog vise nije izabran: ponistavamo i izabrani datum na kalendaru
+      setDatum("");
+      setCreating(null);
     } catch (err) {
       console.error(err);
       throw err;
     }
   }
 
-  async function handleCalendarChange(datum) {
+  async function handleCalendarChange(datum, meta) {
     setDatum(datum);
+    // Kruzic samo kad za datum jos nema naloga (kreira se novi)
+    setCreating(meta?.hasReport ? null : { datum, status: "running" });
     handleGetOrCreateNalog(datum);
   }
   function handleKesaChange(idPiva, value) {
@@ -171,73 +213,43 @@ function DailyReports() {
       .finally(() => setKesaLoading(false));
   }, [isInvOpen, invDate]);
 
-  useEffect(() => {
-    if (!isCleaningOpen) return;
-
-    setArticlesLoading(true);
-    getAllArticles()
-      .then((all) => {
-        const onlyKesa = (all || [])
-          .filter((x) => (x.tipMerenja || "").toLowerCase() === "kesa")
-          .map((x) => ({
-            idPiva: x.id,
-            naziv: x.nazivPiva,
-          }));
-
-        setKesaBeers(onlyKesa);
-      })
-      .catch((e) => {
-        console.error(e);
-        setKesaBeers([]);
-      })
-      .finally(() => setArticlesLoading(false));
-  }, [isCleaningOpen]);
-
   return (
     <div className="pt-20 px-4 relative">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <h1 className="text-xl font-semibold text-white">
           KREIRAJ DNEVNI NALOG
         </h1>
 
-        <button
-          type="button"
-          onClick={() => setIsCleaningOpen(true)}
-          disabled={!idNaloga}
-          className="h-10 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50"
-        >
-          Pranje
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setIsAddBeerModalOpen(true)}
-          className="h-10 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50"
-        >
-          Dodaj pivo
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setIsManageBeersModalOpen(true)}
-          className="h-10 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-white transition hover:bg-emerald-600"
-        >
-          Upravljaj artiklima
-        </button>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <ActionButton
+            icon={<Droplets size={18} className="text-green-300" />}
+            label="Pranje"
+            onClick={() => setIsCleaningOpen(true)}
+            disabled={!idNaloga}
+            title={!idNaloga ? "Prvo izaberi datum na kalendaru" : undefined}
+          />
+          <ActionButton
+            icon={<Plus size={18} className="text-green-300" />}
+            label="Dodaj pivo"
+            onClick={() => setIsAddBeerModalOpen(true)}
+          />
+          <ActionButton
+            icon={<Settings2 size={18} className="text-yellow-300" />}
+            label="Upravljaj artiklima"
+            onClick={() => setIsManageBeersModalOpen(true)}
+          />
+          <ActionButton
+            icon={<ClipboardCheck size={18} className="text-blue-300" />}
+            label="Popis"
+            onClick={openInventoryModal}
+          />
+        </div>
 
         {/* {cleaningDisabled && idNaloga ? (
           <div className="text-xs text-white/60">
             Pranje može samo na otvorenom nalogu koji nije proračunat.
           </div>
         ) : null} */}
-
-        <button
-          type="button"
-          onClick={openInventoryModal}
-          className="h-10 rounded-lg bg-blue-500 px-4 text-sm font-semibold text-white transition hover:bg-blue-600"
-        >
-          Popis
-        </button>
       </div>
 
       <div className="pt-20 px-4">
@@ -246,12 +258,14 @@ function DailyReports() {
             value={datum}
             onChange={handleCalendarChange}
             calendarPatch={calendarPatch}
+            creating={creating}
+            onCreatingFinished={() => setCreating(null)}
           />
 
           {statusMessageForNalog && (
             <div className="fixed inset-0 z-50 flex items-center justify-center">
               <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-              <div className="relative z-10 rounded-xl bg-[#1f2937] px-6 py-4 shadow-2xl text-center max-w-sm w-[90%]">
+              <div className="relative z-10 rounded-xl bg-[#20242B] px-6 py-4 shadow-2xl text-center max-w-sm w-[90%]">
                 <div className="text-white text-md">
                   {statusMessageForNalog}
                 </div>
@@ -262,6 +276,7 @@ function DailyReports() {
 
         <SaveDailyReportStates
           idNaloga={idNaloga}
+          datum={datum}
           onDelete={handleDeleteNalog}
           refreshKey={refreshKey}
           onSaved={() => setRefreshKey((k) => k + 1)}
@@ -285,61 +300,58 @@ function DailyReports() {
 
       {isInvOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => setIsInvOpen(false)}
-          />
+          <div className={modalBackdrop} onClick={() => setIsInvOpen(false)} />
 
-          <div className="relative z-10 w-[92%] max-w-lg rounded-xl bg-[#1f2937] p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-white font-semibold text-lg">Izvrši popis</h3>
-              <button
-                type="button"
-                onClick={() => setIsInvOpen(false)}
-                className="text-gray-400 hover:text-white text-xl"
-              >
-                ✕
-              </button>
-            </div>
+          <div className={`${modalPanel} max-w-lg`}>
+            <ModalHeader
+              icon={<ClipboardCheck size={20} />}
+              title="Izvrši popis"
+              subtitle="Resetuje stanje od izabranog datuma"
+              onClose={() => setIsInvOpen(false)}
+            />
 
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm text-white/70 mb-1">
-                  Datum
-                </label>
-                <input
-                  type="date"
-                  value={invDate}
-                  onChange={(e) => setInvDate(e.target.value)}
-                  className="h-12 w-full rounded-lg bg-white/10 px-4 text-white text-base"
-                />
-              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelCls}>Datum</label>
+                  <input
+                    type="date"
+                    value={invDate}
+                    onChange={(e) => setInvDate(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
 
-              <div>
-                <label className="block text-sm text-white/70 mb-1">
-                  Napomena
-                </label>
-                <input
-                  type="text"
-                  value={invNote}
-                  onChange={(e) => setInvNote(e.target.value)}
-                  placeholder="Opcionalno…"
-                  className="h-12 w-full rounded-lg bg-white/10 px-4 text-white text-base placeholder:text-white/40"
-                />
+                <div>
+                  <label className={labelCls}>Napomena</label>
+                  <input
+                    type="text"
+                    value={invNote}
+                    onChange={(e) => setInvNote(e.target.value)}
+                    placeholder="Opcionalno…"
+                    className={inputCls}
+                  />
+                </div>
               </div>
               {kesaItems.length > 0 && (
-                <div className="rounded-lg border border-white/10 p-4">
-                  <div className="text-white font-semibold mb-3">
-                    BROJAČ (obavezno)
+                <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="font-semibold text-white">BROJAČ</span>
+                    <span className="rounded-full bg-[#FACC15]/15 px-2 py-0.5 text-[11px] font-semibold text-[#FACC15]">
+                      obavezno
+                    </span>
                   </div>
 
                   {kesaLoading ? (
                     <div className="text-white/60 text-sm">Učitavam…</div>
                   ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       {kesaItems.map((x) => (
-                        <div key={x.idPiva} className="flex items-center gap-3">
-                          <div className="w-28 text-white/80">
+                        <div
+                          key={x.idPiva}
+                          className="flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0 truncate text-sm text-white/80">
                             {x.nazivPiva}
                           </div>
 
@@ -347,10 +359,11 @@ function DailyReports() {
                             type="number"
                             placeholder="POS"
                             value={kesaPos[x.idPiva] ?? ""}
+                            onWheel={(e) => e.currentTarget.blur()}
                             onChange={(e) =>
                               handleKesaChange(x.idPiva, e.target.value)
                             }
-                            className="h-12 w-full rounded-lg bg-white/10 px-4 text-white"
+                            className="h-11 w-36 shrink-0 rounded-xl border border-white/10 bg-white/5 px-3 text-right text-white tabular-nums outline-none transition placeholder:text-white/35 focus:border-[#FACC15]/60 focus:ring-2 focus:ring-[#FACC15]/25"
                           />
                         </div>
                       ))}
@@ -362,7 +375,7 @@ function DailyReports() {
               {invStatus && (
                 <div
                   className={[
-                    "rounded-lg px-3 py-2 text-sm border",
+                    "rounded-xl px-3 py-2 text-sm border",
                     invStatus.includes("✅")
                       ? "bg-green-500/10 text-green-300 border-green-500/20"
                       : "bg-red-500/10 text-red-300 border-red-500/20",
@@ -376,10 +389,9 @@ function DailyReports() {
                 type="button"
                 onClick={submitInventoryReset}
                 disabled={invLoading}
-                className="h-12 w-full rounded-lg bg-[#FACC15] text-black font-semibold
-                     px-4 py-2 transition hover:bg-[#fde047]
-                     disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`w-full ${btn("primary", "lg")}`}
               >
+                <ClipboardCheck size={18} />
                 {invLoading ? "Izvršavam…" : "Izvrši popis"}
               </button>
             </div>
@@ -395,66 +407,41 @@ function DailyReports() {
           />
 
           {/* POPUP */}
-          <div className="relative z-10 max-w-sm w-[90%] rounded-xl bg-[#1f2937] px-6 py-5 shadow-2xl text-center">
-            <div className="text-green-400 text-lg font-semibold mb-2">
+          <div className="relative z-10 max-w-sm w-[90%] rounded-2xl border border-white/10 bg-[#20242B] px-6 py-6 shadow-2xl text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-500/15">
+              <CheckCircle2 size={26} className="text-green-400" />
+            </div>
+            <div className="text-white text-lg font-semibold mb-1">
               Popis uspešno izvršen
             </div>
 
-            <div className="text-white/80 text-sm mb-4">
+            <div className="text-white/60 text-sm mb-5">
               Inventar je uspešno resetovan za izabrani datum.
             </div>
 
             <button
               type="button"
               onClick={() => setShowInvSuccess(false)}
-              className="h-10 rounded-lg bg-[#FACC15] px-6 text-sm font-semibold text-black
-                   transition hover:bg-[#fde047]"
+              className={`min-w-24 ${btn("primary")}`}
             >
               OK
             </button>
           </div>
         </div>
       )}
-      {isCleaningOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => setIsCleaningOpen(false)}
-          />
-
-          <div className="relative z-10 w-[92%] max-w-lg rounded-xl bg-[#1f2937] p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-white font-semibold text-lg">
-                Pranje točilica
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsCleaningOpen(false)}
-                className="text-gray-400 hover:text-white text-xl"
-              >
-                ✕
-              </button>
-            </div>
-
-            {articlesLoading ? (
-              <div className="text-white/60 text-sm">Učitavam piva…</div>
-            ) : (
-              <CleaningSnapshotsModal
-                open={isCleaningOpen}
-                onClose={() => setIsCleaningOpen(false)}
-                idNaloga={idNaloga}
-                datum={
-                  typeof datum === "string"
-                    ? datum
-                    : (datum?.toISOString?.().slice(0, 10) ?? "")
-                }
-                isReportCalculated={isReportCalculated}
-                onSaved={() => setRefreshKey((k) => k + 1)}
-              />
-            )}
-          </div>
-        </div>
-      )}
+      {/* Pranje: CleaningSnapshotsModal je sam ceo prozor (ranije je bio umotan u jos jedan) */}
+      <CleaningSnapshotsModal
+        open={isCleaningOpen}
+        onClose={() => setIsCleaningOpen(false)}
+        idNaloga={idNaloga}
+        datum={
+          typeof datum === "string"
+            ? datum
+            : (datum?.toISOString?.().slice(0, 10) ?? "")
+        }
+        isReportCalculated={isReportCalculated}
+        onSaved={() => setRefreshKey((k) => k + 1)}
+      />
       {isAddBeerModalOpen && (
         <AddBeerModal
           isOpen={isAddBeerModalOpen}

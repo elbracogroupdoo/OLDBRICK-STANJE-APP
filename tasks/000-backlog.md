@@ -6,7 +6,7 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [x] **[chore]** Poređenje DEV šeme sa EF entitetima — [001](001-db-schema-diff.md). Otvoreno: RLS isključen na 6 tabela, nema unique na `users.username`.
 - [x] **[bug]** Proveriti `httpClient.js` — `"Bearer" + token` (fali razmak) — [002](002-bearer-and-connstring.md).
 - [x] **[chore]** Prestati ispisivati connection string u `Program.cs` — [002](002-bearer-and-connstring.md).
-- [x] **[chore]** Podesiti da `appsettings.json` ne nosi PROD kredencijale (env varijable na hostingu), da lokalni run ne može slučajno da pogodi PROD — [021](021-prod-secrets-out-of-appsettings.md). PROD vrednosti su u varijablama na runasp.net, lokalni `appsettings.json` je prazan, provera pri pokretanju radi (103 testa). Otvoreno: proveriti PROD posle sledećeg deploy-a.
+- [x] **[chore]** Podesiti da `appsettings.json` ne nosi PROD kredencijale (env varijable na hostingu), da lokalni run ne može slučajno da pogodi PROD — [021](021-prod-secrets-out-of-appsettings.md). PROD vrednosti su u varijablama na runasp.net, lokalni `appsettings.json` je prazan, provera pri pokretanju radi (103 testa). Provereno na PROD-u.
 
 ## Testovi
 - [x] **[test]** Test infrastruktura (xUnit + EF InMemory) i testovi za nalaze iz 003 — [004](004-test-infrastructure.md). 18 zelenih, 4 preskočena (nalazi 1, 3, 4, 6).
@@ -19,15 +19,19 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [ ] **[test]** Pokriti poslovnu logiku: prosuto, potrošnja, cleaning override, restock recalculation, multi-tap kese.
 
 ## UI redizajn
+- [x] **[ui]** Moderniji kalendar i dugmad na Unosu, kružić (0–100%, od 12h u smeru kazaljke) pri kreiranju naloga — [025](025-calendar-and-buttons-refresh.md). Kalendar sada piše mesec latinicom.
+- [x] **[ui]** Prozor za potvrdu brisanja naloga i piva u stilu aplikacije, umesto `window.confirm` — [026](026-delete-nalog-confirm-modal.md).
+- [x] **[ui]** Upozorenja pri čuvanju stanja u prozoru (umesto `window.confirm`) i zeleni krug sa kvačicom pri upisu stanja — [027](027-save-warnings-and-progress-ring.md).
+- [x] **[ui]** Kalendar: kvadratići sa razmakom umesto krugova; okvir kvadratića se puni pri kreiranju naloga — [028](028-calendar-square-tiles.md).
 - [x] **[feature]** Upozorenje kad je brojač kese manji od jučerašnjeg (prevencija greške od 26.08. na PROD-u) — [013](013-counter-decrease-warning.md).
 - [x] **[ui]** Mobilni donji meni umesto hamburgera — [009](009-mobile-bottom-nav.md) (3 stavke: Početna, Unesi, Analitika).
 - [x] **[feature]** Analitika: nova stranica sa statistikom po periodima i popisima — [010](010-analytics-page.md). Backend i frontend gotovi (73 testa, poklapa se sa TAB2 na DEV-u), uključujući sortiranje rang liste i opciju "Opseg". V2: dani u nedelji, dopune i trajanje bureta, upozorenja za neobičan manjak.
-- [x] **[ui]** Uklonjene stranice "Prethodni dan" i "Period" (stari linkovi vode na Analitiku) — [012](012-remove-prev-day-and-period.md). Opcija "Opseg" (Od–Do) dodata u Analitiku. Otvoreno: ispraviti `new error(...)` u `helpers.js`.
+- [x] **[ui]** Uklonjene stranice "Prethodni dan" i "Period" (stari linkovi vode na Analitiku) — [012](012-remove-prev-day-and-period.md). Opcija "Opseg" (Od–Do) dodata u Analitiku. `new error(...)` u `helpers.js` ispravljen u 022.
 - [x] **[ui]** Svetla/tamna tema, objašnjenja uz procente, boje tooltipa — [011](011-theme-and-tooltips.md). Otvoreno: proveriti modale i pojedinačni izveštaj u svetloj temi.
 - [ ] **[ui]** Ispraviti ostatak Vite šablona u `src/App.css` (`#root` padding i centriranje) uz proveru svih stranica. Odloženo za redizajn (022). Uz to i 33 stare lint greške, većinom u `DailyReports.jsx`.
 - [ ] **[ui]** Popis ekrana i komponenti + pravac redizajna (dogovoriti sa vlasnikom pre rada).
-- [x] **[feature]** Sesija traje godinu dana, da korisnik ne ispada iz Analitike — [024](024-long-session.md). `Jwt:ExpireMinutes` = 525600 (van git-a). Otvoreno: provera posle deploy-a.
-- [x] **[chore]** Bez detaljnih grešaka i Swagger-a na PROD-u — [023](023-hide-error-details-and-swagger-on-prod.md). Samo lokalno; PROD vraća kratku poruku, 108 testova. Otvoreno: provera posle deploy-a.
+- [x] **[feature]** Sesija traje godinu dana, da korisnik ne ispada iz Analitike — [024](024-long-session.md). `Jwt:ExpireMinutes` = 525600 (van git-a). Na PROD-u.
+- [x] **[chore]** Bez detaljnih grešaka i Swagger-a na PROD-u — [023](023-hide-error-details-and-swagger-on-prod.md). Samo lokalno; PROD vraća kratku poruku, 108 testova. Provereno na PROD-u.
 - [ ] **[chore]** Skoro svi API endpointi su javni (`[Authorize]` imaju samo `UsersController` i `AnalyticsController`); razmotriti zaštitu uz proveru koji tokovi zavise od toga.
 
 ## Feature / bugovi
@@ -44,7 +48,7 @@ Iz godišnje analize anomalija na PROD-u (predloženi redosled: 014 → 015 → 
 - [ ] Opozvati Supabase access token i ukloniti MCP: `claude mcp remove supabase-prod`.
 - [ ] Rotirati DB lozinku (stara je bila u logovima; nova ide samo u varijablu na hostingu, vidi [021](021-prod-secrets-out-of-appsettings.md)), anonimni `/api/auth/hash` proveriti.
 - [x] `helpers.js` `deleteDailyReport`: `throw new error(...)` → `new Error(...)` — [022](022-small-cleanups.md).
-- [ ] Svetla tema: proveriti modale i pojedinačni izveštaj; Calendar prikazuje ćirilični mesec (sr-RS).
+- [ ] Svetla tema: proveriti modale i pojedinačni izveštaj. (Ćirilični mesec u kalendaru rešen u [025](025-calendar-and-buttons-refresh.md).)
 
 ## Čišćenje
 - [x] **[chore]** Sitna čišćenja — [022](022-small-cleanups.md): obrisani `WeatherForecast.cs` i šablonski `copilot-instructions.md`, `appsettings.Development.json` se ne objavljuje, iz `App.css` obrisane nekorišćene klase. Otvoreno: obrisati `appsettings.Development.json` sa servera.

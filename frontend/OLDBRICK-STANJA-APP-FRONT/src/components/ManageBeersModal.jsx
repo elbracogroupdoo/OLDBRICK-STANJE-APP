@@ -5,8 +5,15 @@ import {
   updateBeerBrojTocilica,
   deleteBeer,
 } from "../api/helpers";
+import { btn } from "./ui/buttons";
+import { ModalHeader, modalBackdrop, modalPanel } from "./ui/modal";
+import ConfirmModal from "./ui/ConfirmModal";
+import { Minus, Plus, Save, Trash2, Settings2, CheckCircle2 } from "lucide-react";
 
 const MAX_TOCILICA = 8;
+
+const stepBtn =
+  "flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/10 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40";
 
 function serverMessage(err, fallback) {
   const data = err?.response?.data;
@@ -22,6 +29,7 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [deleteError, setDeleteError] = useState(null); // { id, message }
+  const [beerToDelete, setBeerToDelete] = useState(null); // pivo u prozoru za potvrdu
 
   useEffect(() => {
     if (!isOpen) return;
@@ -65,11 +73,14 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
     );
   }
 
-  async function handleDelete(beer) {
-    const ok = window.confirm(
-      `Obrisati pivo "${beer.nazivPiva}"? Ovo se ne može poništiti.`,
-    );
-    if (!ok) return;
+  function handleDelete(beer) {
+    setDeleteError(null);
+    setBeerToDelete(beer);
+  }
+
+  async function handleConfirmDelete() {
+    const beer = beerToDelete;
+    if (!beer) return;
 
     try {
       setDeletingId(beer.id);
@@ -79,6 +90,7 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
       await deleteBeer(beer.id);
 
       setBeers((prev) => prev.filter((b) => b.id !== beer.id));
+      setBeerToDelete(null);
       onSaved?.();
     } catch (err) {
       console.error(err);
@@ -136,26 +148,17 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       {/* BACKDROP */}
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      />
+      <div className={modalBackdrop} onClick={onClose} />
 
       {/* MODAL */}
-      <div className="relative z-10 w-full max-w-lg max-h-[80vh] overflow-y-auto rounded-xl bg-[#1f2937] p-6 shadow-2xl">
+      <div className={`${modalPanel} max-h-[85dvh] max-w-lg overflow-y-auto`}>
         {/* HEADER */}
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-white">
-            Upravljanje pivima
-          </h2>
-
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-white text-xl"
-          >
-            ✕
-          </button>
-        </div>
+        <ModalHeader
+          icon={<Settings2 size={20} />}
+          title="Upravljanje pivima"
+          subtitle="Aktivna piva, broj točilica i brisanje"
+          onClose={onClose}
+        />
 
         {/* CONTENT */}
         {loading ? (
@@ -170,7 +173,9 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
               return (
                 <div
                   key={beer.id}
-                  className="rounded-lg border border-white/10 px-4 py-3"
+                  className={`rounded-xl border border-white/10 px-4 py-3 transition ${
+                    beer.isActive ? "bg-white/5" : "opacity-60"
+                  }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     {/* LEVA STRANA */}
@@ -178,7 +183,7 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
                       <div className="text-white font-medium">
                         {beer.nazivPiva}
                       </div>
-                      <div className="text-sm text-white/50">
+                      <div className="mt-0.5 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white/60">
                         {isKesa
                           ? "BROJAČ"
                           : (beer.tipMerenja || "").toLowerCase() === "bure"
@@ -198,9 +203,10 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
                             type="button"
                             onClick={() => handleChangeTaps(beer.id, -1)}
                             disabled={taps <= 1 || saving}
-                            className="h-7 w-7 rounded border border-white/20 text-white hover:bg-white/10 disabled:opacity-40"
+                            className={stepBtn}
+                            aria-label="Manje točilica"
                           >
-                            −
+                            <Minus size={14} />
                           </button>
                           <span className="w-4 text-center font-semibold">
                             {taps}
@@ -209,9 +215,10 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
                             type="button"
                             onClick={() => handleChangeTaps(beer.id, 1)}
                             disabled={taps >= MAX_TOCILICA || saving}
-                            className="h-7 w-7 rounded border border-white/20 text-white hover:bg-white/10 disabled:opacity-40"
+                            className={stepBtn}
+                            aria-label="Više točilica"
                           >
-                            +
+                            <Plus size={14} />
                           </button>
                         </div>
                       )}
@@ -230,8 +237,9 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
                         type="button"
                         onClick={() => handleDelete(beer)}
                         disabled={saving || deletingId === beer.id}
-                        className="rounded border border-red-500/40 px-2 py-1 text-xs text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
+                        className={btn("danger", "sm")}
                       >
+                        <Trash2 size={14} />
                         {deletingId === beer.id ? "Brišem…" : "Obriši"}
                       </button>
                     </div>
@@ -243,18 +251,13 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
                       točilica", inače se za nju računa potrošnja 0.
                     </div>
                   )}
-                  {deleteError?.id === beer.id && (
-                    <div className="mt-2 rounded border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                      {deleteError.message}
-                    </div>
-                  )}
                 </div>
               );
             })}
           </div>
         )}
         {error ? (
-          <div className="mt-4 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
             {error}
           </div>
         ) : null}
@@ -263,7 +266,7 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
           <button
             onClick={onClose}
             disabled={saving}
-            className="rounded-lg border border-white/10 px-4 py-2 text-sm font-medium text-white/80 transition hover:bg-white/10 disabled:opacity-50"
+            className={btn("secondary")}
           >
             Otkaži
           </button>
@@ -271,20 +274,44 @@ export default function ManageBeersModal({ isOpen, onClose, onSaved }) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="rounded-lg bg-[#FACC15] px-4 py-2 text-sm font-semibold text-black transition hover:bg-[#fde047] disabled:opacity-50"
+            className={btn("primary")}
           >
+            <Save size={18} />
             {saving ? "Čuvanje..." : "Sačuvaj"}
           </button>
         </div>
         {success && (
           <div className="fixed inset-0 z-50 flex items-center justify-center">
             <div className="absolute inset-0 bg-black/50" />
-            <div className="relative z-10 rounded-xl bg-[#1f2937] px-6 py-4 text-white">
-              Uspešno sačuvano ✅
+            <div className="relative z-10 flex items-center gap-2 rounded-2xl border border-white/10 bg-[#20242B] px-6 py-4 font-medium text-white shadow-2xl">
+              <CheckCircle2 size={20} className="text-green-400" />
+              Uspešno sačuvano
             </div>
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={!!beerToDelete}
+        title="Obrisati pivo?"
+        message={
+          <>
+            Pivo{" "}
+            <span className="font-semibold">{beerToDelete?.nazivPiva}</span>{" "}
+            biće obrisano.
+          </>
+        }
+        details="Može se obrisati samo pivo bez istorije (nalozi, popisi, dopune); takvo pivo se umesto toga deaktivira. Ovo se ne može poništiti."
+        confirmLabel="Obriši pivo"
+        busy={!!beerToDelete && deletingId === beerToDelete.id}
+        error={
+          beerToDelete && deleteError?.id === beerToDelete.id
+            ? deleteError.message
+            : ""
+        }
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setBeerToDelete(null)}
+      />
     </div>
   );
 }

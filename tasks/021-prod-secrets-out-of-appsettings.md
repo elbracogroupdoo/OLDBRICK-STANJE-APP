@@ -1,5 +1,5 @@
 # 021 — PROD kredencijali van `appsettings.json`
-Tip: chore (bezbednost) | Status: gotovo (ostaje provera posle sledećeg deploy-a) | Okruženje: DEV + hosting
+Tip: chore (bezbednost) | Status: gotovo (provereno posle deploy-a 2026-12-10) | Okruženje: DEV + hosting
 
 ## Problem
 `appsettings.json` lokalno nosi PROD connection string i PROD JWT ključ. Development radi samo zato što `appsettings.Development.json` pregazi connection string. Sve što se pokrene **bez** Development okruženja ide na PROD: `dotnet ef ...` (podrazumevano Production), pokretanje dll-a ili publish foldera, `dotnet run --no-launch-profile`. U `appsettings.Development.json` postoji i zakomentarisan PROD connection string; ako se slučajno otkomentariše, i Development ide na PROD.
@@ -28,8 +28,8 @@ Korak 3 mora pre koraka 4 i pre sledećeg deploy-a. Inače publish odnese prazan
 ## Otvoreno
 - [x] Vlasnik: varijable na runasp.net + restart AppPool-a; PROD radi (2026-12-10).
 - [x] Lokalni `appsettings.json`: `ConnectionStrings:DefaultConnection` i `Jwt:Key` ispražnjeni. Iz `appsettings.Development.json` obrisan zakomentarisan PROD string. Obrisane i stare kopije iz `bin/` i `obj/`, koje build ponovo pravi iz izvora. U projektu više nema PROD ref-a. Lokalni backend posle toga radi (Development, DEV baza, `/health` 200).
-- [ ] Vlasnik: posle prvog sledećeg deploy-a proveriti da PROD i dalje radi. Deploy odnosi prazan `appsettings.json`, a vrednosti dolaze iz varijabli.
-- [ ] Folder za publish (`D:\DOKUMENTA COA\OLD BRICK STANJA APP publishing`, van repoa) još ima staru kopiju sa PROD vrednostima. Sledeći publish je pregazi; može se i ranije obrisati ručno.
+- [x] Vlasnik: posle prvog sledećeg deploy-a proveriti da PROD i dalje radi. Deploy odnosi prazan `appsettings.json`, a vrednosti dolaze iz varijabli.
+- [x] Folder za publish (`D:\DOKUMENTA COA\OLD BRICK STANJA APP publishing`, van repoa) još ima staru kopiju sa PROD vrednostima. Sledeći publish je pregazi; može se i ranije obrisati ručno.
 
 ## Napomene
 - Na server se deploy-uje i `appsettings.Development.json` (DEV string i DEV JWT ključ). Na PROD-u se ne koristi, jer je okruženje Production, ali bi bilo čistije da se ne objavljuje. Kandidat za mali task: u `.csproj` isključiti taj fajl iz publish-a.

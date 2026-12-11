@@ -98,8 +98,8 @@ export function inventoryLikeText(names) {
     "",
     "Da li je danas rađen popis?",
     "",
-    "• NIJE → klikni OK.",
-    "• JESTE → klikni Otkaži. U PROGRAM upiši broj koji je kasa pokazivala PRE popisa, sačuvaj, pa klikni dugme „Popis“.",
+    "• NIJE → klikni „Nije, sačuvaj“.",
+    "• JESTE → klikni „Jeste, ne čuvaj“. U PROGRAM upiši broj koji je kasa pokazivala PRE popisa, sačuvaj, pa klikni dugme „Popis“.",
   ].join("\n");
 }
 

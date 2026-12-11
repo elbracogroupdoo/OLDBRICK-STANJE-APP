@@ -7,6 +7,19 @@ import {
   getBeerShortageTotalsForNalog,
 } from "../api/helpers";
 import ReportDetails from "./ReportDetails";
+import { btn, closeBtn } from "./ui/buttons";
+import { ListChecks, X } from "lucide-react";
+
+// "2026-12-10" -> "sreda, 10.12.2026."
+function formatHeaderDate(iso) {
+  if (!iso || typeof iso !== "string") return "";
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return "";
+  const weekday = new Date(y, m - 1, d).toLocaleDateString("sr-Latn-RS", {
+    weekday: "long",
+  });
+  return `${weekday}, ${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}.${y}.`;
+}
 
 function DailyReportPreview({
   datum,
@@ -92,42 +105,52 @@ function DailyReportPreview({
   }
 
   return (
-    <div className="mt-6">
-      <h3 className="text-center text-lg text-gray-300 mb-3">
-        Manjak vaga - potrošnja POS:{" "}
-        <span
-          className={`font-semibold ${
-            !data
-              ? "text-gray-500"
-              : data.totalProsuto < 0
-                ? "text-red-400"
-                : "text-green-400"
-          }`}
-        >
-          {!data ? <ClipLoader size={16} color="#FACC15" /> : data.totalProsuto}
-        </span>
-      </h3>
+    <div className="mx-auto mt-6 w-full max-w-lg">
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-center">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-white/50">
+            Manjak vaga - potrošnja POS
+          </div>
+          <div
+            className={`mt-1 text-2xl font-semibold tabular-nums ${
+              !data
+                ? "text-gray-500"
+                : data.totalProsuto < 0
+                  ? "text-red-400"
+                  : "text-green-400"
+            }`}
+          >
+            {!data ? (
+              <ClipLoader size={16} color="#FACC15" />
+            ) : (
+              data.totalProsuto
+            )}
+          </div>
+        </div>
 
-      <h3 className="text-center text-lg text-gray-300 mb-3">
-        OTPIS:{" "}
-        <span
-          className={`font-semibold ${
-            !data
-              ? "text-gray-500"
-              : data.prosutoKanta < 0
-                ? "text-green-400"
-                : "text-red-400"
-          }`}
-        >
-          {!data ? (
-            <ClipLoader size={16} color="#FACC15" />
-          ) : data.prosutoKanta === 0 ? (
-            data.prosutoKanta
-          ) : (
-            `-${data.prosutoKanta}`
-          )}
-        </span>
-      </h3>
+        <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-center">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-white/50">
+            Otpis
+          </div>
+          <div
+            className={`mt-1 text-2xl font-semibold tabular-nums ${
+              !data
+                ? "text-gray-500"
+                : data.prosutoKanta < 0
+                  ? "text-green-400"
+                  : "text-red-400"
+            }`}
+          >
+            {!data ? (
+              <ClipLoader size={16} color="#FACC15" />
+            ) : data.prosutoKanta === 0 ? (
+              data.prosutoKanta
+            ) : (
+              `-${data.prosutoKanta}`
+            )}
+          </div>
+        </div>
+      </div>
 
       <button
         type="button"
@@ -136,9 +159,9 @@ function DailyReportPreview({
           setShowDetails(true);
         }}
         disabled={!data}
-        className="rounded-lg px-4 py-2 text-sm font-medium
-             bg-yellow-400 text-black transition disabled:opacity-50 disabled:cursor-not-allowed"
+        className={`w-full ${btn("primary")}`}
       >
+        <ListChecks size={18} />
         Detaljno dnevno stanje artikala
       </button>
 
@@ -152,32 +175,49 @@ function DailyReportPreview({
 
           {/* MODAL WINDOW */}
           <div
-            className="relative z-10 w-full max-w-5xl max-h-[85vh]
-                    overflow-y-auto rounded-xl
-                    bg-[#1f2937] p-6 shadow-2xl"
+            className="relative z-10 flex max-h-[90dvh] w-[94%] max-w-5xl flex-col
+                    overflow-hidden rounded-2xl border border-white/10
+                    bg-[#20242B] shadow-2xl"
           >
-            {/* HEADER */}
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-white">
-                Detaljno dnevno stanje
-              </h2>
+            {/* HEADER (ostaje vidljiv dok se skroluje) */}
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-6 sm:py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FACC15]/15 text-[#FACC15]">
+                  <ListChecks size={20} />
+                </div>
+                <div className="min-w-0 text-left">
+                  <h2 className="truncate text-base font-semibold text-white sm:text-lg">
+                    Detaljno dnevno stanje
+                  </h2>
+                  <div className="text-xs capitalize text-white/50">
+                    {formatHeaderDate(datum)}
+                    {idNaloga ? (
+                      <span className="normal-case"> · Nalog #{idNaloga}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
 
               <button
+                type="button"
                 onClick={() => setShowDetails(false)}
-                className="text-gray-400 hover:text-white text-xl"
+                className={closeBtn}
+                aria-label="Zatvori"
               >
-                ✕
+                <X size={20} />
               </button>
             </div>
 
             {/* CONTENT */}
-            <ReportDetails
-              items={data.items}
-              totals={totals}
-              sinceLastInventory={sinceLastInventory}
-              shortagePerBeer={shortagePerBeer}
-              detailsLoading={detailsLoading}
-            />
+            <div className="overflow-y-auto p-4 sm:p-6">
+              <ReportDetails
+                items={data.items}
+                totals={totals}
+                sinceLastInventory={sinceLastInventory}
+                shortagePerBeer={shortagePerBeer}
+                detailsLoading={detailsLoading}
+              />
+            </div>
           </div>
         </div>
       )}
