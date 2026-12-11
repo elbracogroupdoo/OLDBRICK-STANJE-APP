@@ -1,5 +1,13 @@
 import { useState } from "react";
 import { createBeer } from "../api/helpers";
+import { btn } from "./ui/buttons";
+import { ModalHeader, modalBackdrop, modalPanel, inputCls, labelCls } from "./ui/modal";
+import { Plus, Beer, Gauge, Scale } from "lucide-react";
+
+const TIPOVI = [
+  { value: "Kesa", label: "BROJAČ", icon: Gauge },
+  { value: "Bure", label: "VAGA", icon: Scale },
+];
 
 export default function AddBeerModal({ isOpen, onClose, onBeerCreated }) {
   const [nazivPiva, setNazivPiva] = useState("");
@@ -53,70 +61,65 @@ export default function AddBeerModal({ isOpen, onClose, onBeerCreated }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       {/* BACKDROP */}
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      />
+      <div className={modalBackdrop} onClick={onClose} />
 
       {/* MODAL */}
-      <div className="relative z-10 w-full max-w-md rounded-xl bg-[#1f2937] p-6 shadow-2xl">
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-white">Dodaj novo pivo</h2>
-
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-white text-xl"
-          >
-            ✕
-          </button>
-        </div>
+      <div className={`${modalPanel} max-w-md`}>
+        <ModalHeader
+          icon={<Beer size={20} />}
+          title="Dodaj novo pivo"
+          onClose={onClose}
+        />
 
         <div className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-medium text-white/70">
-              Naziv piva
-            </label>
+            <label className={labelCls}>Naziv piva</label>
             <input
               type="text"
               value={nazivPiva}
               onChange={(e) => setNazivPiva(e.target.value)}
               placeholder="Unesi naziv piva"
-              className="h-12 w-full rounded-lg bg-white/10 px-4 text-white text-base placeholder:text-white/40 outline-none transition focus:ring-2 focus:ring-yellow-400"
+              className={inputCls}
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-white/70">
-              Tip merenja
-            </label>
-            <select
-              value={tipMerenja}
-              onChange={(e) => setTipMerenja(e.target.value)}
-              className="h-12 w-full rounded-lg bg-white/10 px-4 text-white text-base outline-none transition focus:ring-2 focus:ring-yellow-400"
-            >
-              <option value="" className="text-black">
-                Izaberi tip merenja
-              </option>
-              <option value="Kesa" className="text-black">
-                BROJAČ
-              </option>
-              <option value="Bure" className="text-black">
-                VAGA
-              </option>
-            </select>
+            <label className={labelCls}>Tip merenja</label>
+            <div className="grid grid-cols-2 gap-2">
+              {TIPOVI.map((t) => {
+                const active = tipMerenja === t.value;
+                return (
+                  <button
+                    key={t.value}
+                    type="button"
+                    onClick={() => setTipMerenja(t.value)}
+                    aria-pressed={active}
+                    className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition active:scale-[0.97] ${
+                      active
+                        ? "border-[#FACC15] bg-[#FACC15]/15 text-[#FACC15]"
+                        : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
+                    }`}
+                  >
+                    <t.icon size={18} />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {error ? (
-            <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
               {error}
             </div>
           ) : null}
 
           <div className="flex justify-end gap-3 pt-2">
             <button
+              type="button"
               onClick={onClose}
               disabled={loading}
-              className="rounded-lg border border-white/10 px-4 py-2 text-sm font-medium text-white/80 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className={btn("secondary")}
             >
               Otkaži
             </button>
@@ -124,8 +127,9 @@ export default function AddBeerModal({ isOpen, onClose, onBeerCreated }) {
             <button
               onClick={handleSubmit}
               disabled={loading}
-              className="rounded-lg bg-[#FACC15] px-4 py-2 text-sm font-semibold text-black transition hover:bg-[#fde047] disabled:cursor-not-allowed disabled:opacity-50"
+              className={btn("primary")}
             >
+              <Plus size={18} />
               {loading ? "Dodavanje..." : "Dodaj pivo"}
             </button>
           </div>

@@ -16,6 +16,8 @@ import {
 } from "../api/helpers";
 import ProsutoKantaForm from "./ProsutoKantaForm";
 import AddQuantityBatch from "./AddQuantityBatch";
+import { btn, closeBtn } from "./ui/buttons";
+import { ClipboardPen, Pencil, Trash2, PackagePlus, Eraser, Save, X } from "lucide-react";
 import {
   checkKesaCounter,
   counterWarningDetails,
@@ -504,7 +506,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
   return (
     <div className="mt-4">
       {/* Trigger button */}
-      <div className="flex flex-col gap-3 items-center">
+      <div className="mx-auto grid w-full max-w-lg grid-cols-2 gap-2">
         <button
           type="button"
           onClick={openCreateModal}
@@ -514,24 +516,29 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
               ? "Stanje je već uneto. Koristi izmenu ili obriši nalog."
               : undefined
           }
-          className="w-full max-w-md rounded-lg px-4 py-2 text-lg font-medium bg-yellow-400 text-black transition disabled:opacity-50 disabled:cursor-not-allowed"
+          className={`col-span-2 ${btn("primary", "lg")}`}
         >
+          <ClipboardPen size={20} />
           Unesi dnevno stanje
         </button>
 
         <button
+          type="button"
           onClick={openEditModal}
           disabled={!idNaloga || loading}
-          className="w-full max-w-md rounded-lg px-4 py-2 text-lg font-medium bg-yellow-400 text-black transition disabled:opacity-50 disabled:cursor-not-allowed"
+          className={btn("secondary", "lg")}
         >
-          Izmeni dnevno stanje
+          <Pencil size={18} className="text-yellow-300" />
+          Izmeni stanje
         </button>
 
         <button
+          type="button"
           onClick={handleDelete}
           disabled={!idNaloga}
-          className="w-full max-w-md rounded-lg px-4 py-2 text-lg font-medium bg-red-500 text-white transition hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          className={btn("danger", "lg")}
         >
+          <Trash2 size={18} />
           Obriši nalog
         </button>
       </div>
@@ -549,7 +556,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
           <div
             className="relative z-10 w-full max-w-5xl max-h-[85vh]
                      overflow-y-auto rounded-xl
-                     bg-[#1f2937] p-6 shadow-2xl"
+                     bg-[#20242B] p-6 shadow-2xl"
           >
             {/* HEADER */}
             <div className="flex items-center justify-between mb-4">
@@ -558,21 +565,24 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                   ? "Izmena dnevnog stanja"
                   : "Unos dnevnog stanja"}
               </h2>
-              <button
-                onClick={() => setIsModalOpen(true)}
-                className="rounded-md bg-[#2A2F36] px-4 py-2 text-white hover:opacity-90"
-              >
-                Dodaj količine
-              </button>
-              <button
-                type="button"
-                onClick={handleClearInputs}
-                className="mt-4 rounded-lg border border-red-500/40
-             px-4 py-2 text-sm text-red-400
-             hover:bg-red-500/10 transition"
-              >
-                Obriši unose
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(true)}
+                  className={btn("secondary")}
+                >
+                  <PackagePlus size={18} className="text-green-300" />
+                  Dodaj količine
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearInputs}
+                  className={btn("danger")}
+                >
+                  <Eraser size={18} />
+                  Obriši unose
+                </button>
+              </div>
 
               {isModalOpen && (
                 <div className="fixed inset-0 ">
@@ -587,7 +597,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
           w-full max-w-4xl
           max-h-[90vh] overflow-y-auto
           rounded-2xl border border-white/10
-          bg-[#1f2937] p-4 shadow-2xl
+          bg-[#20242B] p-4 shadow-2xl
           sm:p-6
         "
                     >
@@ -599,9 +609,10 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                         <button
                           type="button"
                           onClick={() => setIsModalOpen(false)}
-                          className="text-xl text-gray-400 transition hover:text-white"
+                          className={closeBtn}
+                          aria-label="Zatvori"
                         >
-                          ✕
+                          <X size={20} />
                         </button>
                       </div>
 
@@ -617,9 +628,10 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="text-gray-400 hover:text-white text-xl"
+                className={closeBtn}
+                aria-label="Zatvori"
               >
-                ✕
+                <X size={20} />
               </button>
             </div>
 
@@ -816,10 +828,9 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
                 type="button"
                 disabled={Object.keys(values).length === 0 || loading}
                 onClick={mode === "edit" ? handleUpdateSave : handleSave}
-                className="mt-4 w-full rounded-lg bg-[#FACC15] text-black font-semibold
-             px-4 py-2 transition hover:bg-[#fde047]
-             disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`mt-4 w-full ${btn("primary", "lg")}`}
               >
+                <Save size={18} />
                 {mode === "edit" ? "Sačuvaj izmene" : "Sačuvaj stanje"}
               </button>
             </div>
@@ -834,7 +845,7 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
             onClick={() => setStatusPopupOpen(false)}
           />
           {/* popup */}
-          <div className="relative z-10 w-full max-w-sm rounded-xl bg-[#111827] p-5 shadow-2xl border border-white/10">
+          <div className="relative z-10 w-full max-w-sm rounded-xl bg-[#20242B] p-5 shadow-2xl border border-white/10">
             <div className="text-white font-semibold text-base">
               {statusType === "SUCCESS" ? "Uspeh ✅" : "Greška ❌"}
             </div>
@@ -851,8 +862,9 @@ function SaveDailyReportStates({ idNaloga, onDelete, onSaved, refreshKey }) {
 
             <div className="mt-4 flex justify-end gap-2">
               <button
+                type="button"
                 onClick={() => setStatusPopupOpen(false)}
-                className="rounded-lg bg-white/10 px-4 py-2 text-sm text-white hover:bg-white/15"
+                className={`min-w-20 ${btn("secondary")}`}
               >
                 OK
               </button>

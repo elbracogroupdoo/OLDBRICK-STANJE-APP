@@ -4,6 +4,8 @@ import {
   getRestockForNalog,
   deleteRestockById,
 } from "../api/helpers";
+import { btn } from "./ui/buttons";
+import { PackagePlus, Trash2 } from "lucide-react";
 
 function AddQuantityBatch({ idNaloga, articles = [], onUpdated }) {
   console.log(articles);
@@ -163,7 +165,7 @@ function AddQuantityBatch({ idNaloga, articles = [], onUpdated }) {
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2">
       {/* LEVO - UNOS */}
-      <section className="rounded-xl border border-white/10 bg-[#1f2937] p-4">
+      <section className="rounded-xl border border-white/10 bg-[#20242B] p-4">
         <div className="mb-4">
           <h3 className="text-base font-semibold text-white">Dodaj količine</h3>
           <p className="mt-1 text-sm text-white/60">
@@ -203,14 +205,15 @@ function AddQuantityBatch({ idNaloga, articles = [], onUpdated }) {
           type="button"
           onClick={handleBatchAdd}
           disabled={loading}
-          className="mt-4 h-12 w-full rounded-lg bg-[#FACC15] px-4 text-sm font-semibold text-black transition hover:bg-[#fde047] disabled:cursor-not-allowed disabled:opacity-50"
+          className={`mt-4 w-full ${btn("primary", "lg")}`}
         >
+          <PackagePlus size={18} />
           {loading ? "Dodajem..." : "Dodaj sve"}
         </button>
       </section>
 
       {/* DESNO - PRIKAZ DODATIH KOLICINA */}
-      <section className="rounded-xl border border-white/10 bg-[#1f2937] p-4">
+      <section className="rounded-xl border border-white/10 bg-[#20242B] p-4">
         <div className="mb-4">
           <h3 className="text-base font-semibold text-white">
             Već dodate količine
@@ -252,8 +255,9 @@ function AddQuantityBatch({ idNaloga, articles = [], onUpdated }) {
                     type="button"
                     onClick={() => handleDeleteRestock(item.id)}
                     disabled={deletingId === item.id}
-                    className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-300 transition hover:bg-red-500/20 disabled:opacity-50"
+                    className={btn("danger", "sm")}
                   >
+                    <Trash2 size={14} />
                     {deletingId === item.id ? "Brišem..." : "Obriši"}
                   </button>
                 </div>

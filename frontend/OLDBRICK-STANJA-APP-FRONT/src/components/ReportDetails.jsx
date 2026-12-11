@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import ClipLoader from "react-spinners/ClipLoader";
+import { AlertTriangle } from "lucide-react";
 
 // Potrosnja ispod ove vrednosti (u litrima) bez unete dopune = upozorenje
 const NEGATIVE_WARN_THRESHOLD = -5;
@@ -134,11 +135,12 @@ function ReportDetails({
     <div className="mt-6">
       {/* ===== UPOZORENJE: moguca zaboravljena dopuna ===== */}
       {suspiciousItems.length > 0 && (
-        <div className="mb-4 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-200">
-          <div className="font-semibold">
-            ⚠ Proveri da li su dodate nove količine
+        <div className="mb-4 rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+          <div className="flex items-center gap-1.5 font-semibold">
+            <AlertTriangle size={16} className="shrink-0 text-amber-300" />
+            Proveri da li su dodate nove količine
           </div>
-          <div className="mt-1 text-xs text-amber-100/80">
+          <div className="mt-1 text-xs text-amber-300">
             Velika negativna potrošnja za:{" "}
             <span className="font-semibold">
               {suspiciousItems.map((x) => x.nazivPiva).join(", ")}
@@ -158,7 +160,7 @@ function ReportDetails({
           return (
             <div
               key={x.idPiva}
-              className="relative rounded-lg border border-white/10 bg-white/5 p-3"
+              className="relative rounded-xl border border-white/10 bg-white/5 p-3"
             >
               {hasAdded(x) && (
                 <span
@@ -177,7 +179,7 @@ function ReportDetails({
                 <div className="text-sm font-semibold flex items-center gap-2">
                   <span>{x.nazivPiva}</span>
                   <span
-                    className={`text-xs px-2 py-0.5 rounded ${
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${
                       isKesa
                         ? "bg-orange-500/20 text-orange-300"
                         : "bg-blue-500/20 text-blue-300"
@@ -219,8 +221,8 @@ function ReportDetails({
                 <div className="mb-2 text-xs text-amber-300">{warningHint}</div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                <div className="rounded-md bg-black/20 p-2">
+              <div className="grid grid-cols-2 gap-2 text-sm tabular-nums">
+                <div className="rounded-lg bg-white/5 p-2">
                   <div className="text-xs text-gray-400">
                     {isKesa ? "BROJAČ start" : "Vaga start"}
                   </div>
@@ -230,7 +232,7 @@ function ReportDetails({
                   {tapLines(taps, (t) => fmtTap(t.start))}
                 </div>
 
-                <div className="rounded-md bg-black/20 p-2">
+                <div className="rounded-lg bg-white/5 p-2">
                   <div className="text-xs text-gray-400">
                     {isKesa ? "BROJAČ end" : "Vaga end"}
                   </div>
@@ -240,7 +242,7 @@ function ReportDetails({
                   {tapLines(taps, (t) => fmtTap(t.end))}
                 </div>
 
-                <div className="rounded-md bg-black/20 p-2">
+                <div className="rounded-lg bg-white/5 p-2">
                   <div className="text-xs text-gray-400">
                     {isKesa ? "BROJAČ potrošnja" : "Vaga potrošnja"}
                   </div>
@@ -250,21 +252,21 @@ function ReportDetails({
                   {tapLines(taps, tapPot)}
                 </div>
 
-                <div className="rounded-md bg-black/20 p-2">
+                <div className="rounded-lg bg-white/5 p-2">
                   <div className="text-xs text-gray-400">POS potrošnja</div>
                   <div className="font-semibold">
                     {Number(x.posPotrosnja).toFixed(2)}
                   </div>
                 </div>
 
-                <div className="rounded-md bg-black/20 p-2">
+                <div className="rounded-lg bg-white/5 p-2">
                   <div className="text-xs text-gray-400">POS start</div>
                   <div className="font-medium">
                     {Number(x.posStart).toFixed(2)}
                   </div>
                 </div>
 
-                <div className="rounded-md bg-black/20 p-2">
+                <div className="rounded-lg bg-white/5 p-2">
                   <div className="text-xs text-gray-400">POS end</div>
                   <div className="font-medium">
                     {Number(x.posEnd).toFixed(2)}
@@ -276,7 +278,7 @@ function ReportDetails({
         })}
 
         {/* ===== MOBILE TOTALS ===== */}
-        <div className="mt-4 rounded-lg border border-white/10 bg-white/5 p-4">
+        <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-gray-300">
               UKUPNA DNEVNA POTROŠNJA
@@ -287,14 +289,14 @@ function ReportDetails({
           </div>
 
           <div className="grid grid-cols-2 gap-4 text-sm">
-            <div className="rounded-md bg-black/20 p-3">
+            <div className="rounded-lg bg-white/5 p-3">
               <div className="text-xs text-gray-400 mb-1">Ukupno VAGA</div>
               <div className="text-lg font-semibold text-blue-300">
                 {totalVaga}
               </div>
             </div>
 
-            <div className="rounded-md bg-black/20 p-3">
+            <div className="rounded-lg bg-white/5 p-3">
               <div className="text-xs text-gray-400 mb-1">Ukupno POS</div>
               <div className="text-lg font-semibold text-green-300">
                 {totalPos}
@@ -303,7 +305,7 @@ function ReportDetails({
           </div>
         </div>
 
-        <div className="mt-4 rounded-lg border border-white/10 bg-white/5 p-4">
+        <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-gray-300">
               OD POSLEDNJEG POPISA
@@ -312,14 +314,14 @@ function ReportDetails({
           </div>
 
           <div className="grid grid-cols-2 gap-4 text-sm">
-            <div className="rounded-md bg-black/20 p-3">
+            <div className="rounded-lg bg-white/5 p-3">
               <div className="text-xs text-gray-400 mb-1">Ukupno VAGA</div>
               <div className="text-lg font-semibold text-blue-300">
                 {invVaga}
               </div>
             </div>
 
-            <div className="rounded-md bg-black/20 p-3">
+            <div className="rounded-lg bg-white/5 p-3">
               <div className="text-xs text-gray-400 mb-1">Ukupno POS</div>
               <div className="text-lg font-semibold text-green-300">
                 {invPos}
@@ -330,8 +332,8 @@ function ReportDetails({
       </div>
 
       {/* ===== DESKTOP / TABLET (tabela) ===== */}
-      <div className="hidden md:block mt-4 rounded-lg border border-white/10">
-        <table className="w-full border-collapse text-sm text-gray-200">
+      <div className="hidden md:block mt-4 overflow-hidden rounded-xl border border-white/10">
+        <table className="w-full border-collapse text-sm text-gray-200 tabular-nums">
           <thead className="bg-white/5">
             <tr>
               <th className="px-3 py-2 text-left">Pivo</th>
@@ -472,14 +474,14 @@ function ReportDetails({
           </div>
 
           <div className="grid grid-cols-2 gap-4 text-sm">
-            <div className="rounded-md bg-black/20 p-3">
+            <div className="rounded-lg bg-white/5 p-3">
               <div className="text-xs text-gray-400 mb-1">Ukupno VAGA</div>
               <div className="text-lg font-semibold text-blue-300">
                 {totalVaga}
               </div>
             </div>
 
-            <div className="rounded-md bg-black/20 p-3">
+            <div className="rounded-lg bg-white/5 p-3">
               <div className="text-xs text-gray-400 mb-1">Ukupno POS</div>
               <div className="text-lg font-semibold text-green-300">
                 {totalPos}
@@ -498,7 +500,7 @@ function ReportDetails({
 
           <div className="grid grid-cols-4 gap-4 text-sm">
             {/* VAGA */}
-            <div className="col-span-2 rounded-md bg-black/20 p-4">
+            <div className="col-span-2 rounded-lg bg-white/5 p-4">
               <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">
                 Ukupno VAGA
               </div>
@@ -508,7 +510,7 @@ function ReportDetails({
             </div>
 
             {/* POS */}
-            <div className="col-span-2 rounded-md bg-black/20 p-4">
+            <div className="col-span-2 rounded-lg bg-white/5 p-4">
               <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">
                 Ukupno POS
               </div>
