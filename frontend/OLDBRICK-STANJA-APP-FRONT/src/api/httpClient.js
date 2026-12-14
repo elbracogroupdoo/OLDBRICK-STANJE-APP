@@ -27,6 +27,7 @@ httpClient.interceptors.response.use(
     function(error){
         if(error && error.response && error.response.status === 401){
             removeToken();
+            window.dispatchEvent(new Event("auth-changed"));
         }
         return Promise.reject(error);
     }

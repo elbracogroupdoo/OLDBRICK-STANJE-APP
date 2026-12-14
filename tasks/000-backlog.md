@@ -31,6 +31,7 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [ ] **[ui]** Ispraviti ostatak Vite šablona u `src/App.css` (`#root` padding i centriranje) uz proveru svih stranica. Odloženo za redizajn (022). Uz to i 33 stare lint greške, većinom u `DailyReports.jsx`.
 - [ ] **[ui]** Popis ekrana i komponenti + pravac redizajna (dogovoriti sa vlasnikom pre rada).
 - [x] **[feature]** Sesija traje godinu dana, da korisnik ne ispada iz Analitike — [024](024-long-session.md). `Jwt:ExpireMinutes` = 525600 (van git-a). Na PROD-u.
+- [~] **[bug]** Analitika i dalje javlja "Sesija je istekla" — [029](029-analytics-session-still-expires.md). Bez `ExpireMinutes` token važi godinu dana; istekao token vodi na prijavu pa nazad na Analitiku. Čeka proveru i deploy.
 - [x] **[chore]** Bez detaljnih grešaka i Swagger-a na PROD-u — [023](023-hide-error-details-and-swagger-on-prod.md). Samo lokalno; PROD vraća kratku poruku, 108 testova. Provereno na PROD-u.
 - [ ] **[chore]** Skoro svi API endpointi su javni (`[Authorize]` imaju samo `UsersController` i `AnalyticsController`); razmotriti zaštitu uz proveru koji tokovi zavise od toga.
 

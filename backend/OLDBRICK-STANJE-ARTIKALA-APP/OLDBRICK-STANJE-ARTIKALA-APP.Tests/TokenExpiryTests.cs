@@ -40,5 +40,17 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
 
             Assert.InRange(token.ValidTo, expected.AddMinutes(-1), expected.AddMinutes(1));
         }
+
+        // Task 029: bez Jwt:ExpireMinutes na serveru token je isticao odmah po prijavi
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-5)]
+        public void Bez_podesavanja_token_vazi_godinu_dana(int expireMinutes)
+        {
+            var token = Create(expireMinutes);
+            var expected = DateTime.UtcNow.AddDays(365);
+
+            Assert.InRange(token.ValidTo, expected.AddMinutes(-1), expected.AddMinutes(1));
+        }
     }
 }

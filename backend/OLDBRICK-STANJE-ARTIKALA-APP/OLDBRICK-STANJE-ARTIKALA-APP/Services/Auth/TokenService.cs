@@ -34,7 +34,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.Auth
                 issuer: _jwt.Issuer,
                 audience: _jwt.Audience,
                 claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(_jwt.ExpireMinutes),
+                expires: DateTime.UtcNow.AddMinutes(_jwt.EffectiveExpireMinutes),
                 signingCredentials: creds
             );
 

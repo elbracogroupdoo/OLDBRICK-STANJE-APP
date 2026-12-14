@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { login } from "../api/authApi";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 function Login() {
   var [username, setUsername] = useState("");
@@ -10,6 +10,10 @@ function Login() {
   var [error, setError] = useState("");
 
   var navigate = useNavigate();
+  var location = useLocation();
+  // Posle prijave nazad tamo gde je korisnik krenuo (npr. Analitika), task 029
+  var from = location.state && location.state.from;
+  var redirectTo = typeof from === "string" && from.startsWith("/") && from !== "/login" ? from : "/";
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -19,7 +23,7 @@ function Login() {
 
     try {
       await login({ username: username, password: password });
-      navigate("/");
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       var message =
         (err &&
