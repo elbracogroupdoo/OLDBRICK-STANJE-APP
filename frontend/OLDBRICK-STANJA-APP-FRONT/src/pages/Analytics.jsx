@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Navigate } from "react-router-dom";
 import {
   getAnalyticsBeers,
   getAnalyticsSummary,
@@ -279,6 +280,11 @@ function Analytics() {
   const { data, error } = dataState;
 
   const popisOptions = periods.map((p, i) => ({ value: i, label: popisLabel(p) }));
+
+  // Backend odbio token (401): httpClient ga je vec obrisao; prijava pa nazad na Analitiku (task 029)
+  if (periodsState.error?.response?.status === 401 || error?.response?.status === 401) {
+    return <Navigate to="/login" replace state={{ from: "/all-reports" }} />;
+  }
 
   // ----- Prikaz -----
   return (
