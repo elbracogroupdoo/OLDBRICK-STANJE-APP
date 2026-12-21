@@ -619,6 +619,9 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
             await _context.SaveChangesAsync();
 
+            // Kopije dopune u narednom danu su napravljene od stare vrednosti ovog dana -> osvezi ih (task 033)
+            await RebaseRestockSnapshotsAsync(idNaloga, idPivaList);
+
             await _dailyReportService.RecalculateProsutoJednogPivaAsync(idNaloga);
 
             var result = await _prosutoService.CalculateAndSaveAsync(idNaloga);
@@ -734,9 +737,110 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Services.BeerServices
 
                 await _context.SaveChangesAsync();
 
+                // povucena kopija stanja moze biti izvor kopije dopune u sledecem danu (task 033)
+                if (nextPending.Count > 0)
+                    await RebaseRestockSnapshotsAsync(nextId, nextPending.Keys.ToList());
+
                 pending = nextPending;
                 sourceId = nextId;
             }
+        }
+
+        // AddQuantityBatchAsync pravi kopiju dopune: start = juce (popis tog dana, inace stanje) + dopuna.
+        // Kopija ima prioritet nad juce u racunu, pa kad se juce kasnije ispravi ostaje stara
+        // (audit 003 #2, PROD: Paulaner 17/18.12.2026). Ovde se kopije ciji je izvor sourceId
+        // ponovo racunaju istim pravilom: Bure/Kafa dopuna na vagu i POS, Kesa samo na POS.
+        // Ako je izvorni dan imao popis, start dolazi iz popisa i ne menja se.
+        private async Task RebaseRestockSnapshotsAsync(int sourceId, List<int> beerIds)
+        {
+            if (beerIds.Count == 0) return;
+
+            var snaps = await _context.DailyRestockSnapshots
+                .Where(x => x.SourceIdNaloga == sourceId && beerIds.Contains(x.IdPiva))
+                .ToListAsync();
+            if (snaps.Count == 0) return;
+
+            var source = await _context.DailyReports
+                .AsNoTracking()
+                .FirstOrDefaultAsync(r => r.IdNaloga == sourceId);
+            if (source == null) return;
+
+            var snapBeerIds = snaps.Select(s => s.IdPiva).Distinct().ToList();
+
+            // isti popis kao pri pravljenju kopije (AddQuantityBatchAsync)
+            var dayStartUtc = DateTime.SpecifyKind(source.Datum.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+            var nextDayStartUtc = DateTime.SpecifyKind(source.Datum.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+
+            var reset = await _context.InventoryResets
+                .AsNoTracking()
+                .Where(r => r.DatumPopisa >= dayStartUtc && r.DatumPopisa < nextDayStartUtc)
+                .OrderByDescending(r => r.DatumPopisa)
+                .ThenByDescending(r => r.Id)
+                .FirstOrDefaultAsync();
+
+            var resetByBeer = new Dictionary<int, InventoryResetItem>();
+            if (reset != null)
+            {
+                resetByBeer = (await _context.InventoryResetItems
+                        .AsNoTracking()
+                        .Where(i => i.InventoryResetId == reset.Id && snapBeerIds.Contains(i.IdPiva))
+                        .ToListAsync())
+                    .GroupBy(i => i.IdPiva)
+                    .ToDictionary(g => g.Key, g => g.OrderByDescending(i => i.Id).First());
+            }
+
+            var stateByBeer = (await _context.DailyBeerStates
+                    .AsNoTracking()
+                    .Where(s => s.IdNaloga == sourceId && snapBeerIds.Contains(s.IdPiva))
+                    .ToListAsync())
+                .GroupBy(s => s.IdPiva)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.IdStanja).First());
+
+            var tipByBeer = await _context.Beers
+                .AsNoTracking()
+                .Where(b => snapBeerIds.Contains(b.Id))
+                .ToDictionaryAsync(b => b.Id, b => b.TipMerenja);
+
+            var now = DateTime.UtcNow;
+
+            foreach (var snap in snaps)
+            {
+                float baseIzmereno, basePos;
+                if (resetByBeer.TryGetValue(snap.IdPiva, out var ri))
+                {
+                    baseIzmereno = ri.IzmerenoSnapshot;
+                    basePos = ri.PosSnapshot;
+                }
+                else if (stateByBeer.TryGetValue(snap.IdPiva, out var st))
+                {
+                    baseIzmereno = st.Izmereno;
+                    basePos = st.StanjeUProgramu;
+                }
+                else continue; // nema izvora -> ne diramo
+
+                var tip = tipByBeer.TryGetValue(snap.IdPiva, out var t) ? t?.Trim().ToLowerInvariant() : null;
+
+                float newIzmereno, newPos;
+                if (tip == "bure" || tip == "kafa")
+                {
+                    newIzmereno = baseIzmereno + snap.AddedQuantity;
+                    newPos = basePos + snap.AddedQuantity;
+                }
+                else if (tip == "kesa")
+                {
+                    newIzmereno = baseIzmereno;
+                    newPos = basePos + snap.AddedQuantity;
+                }
+                else continue;
+
+                if (snap.IzmerenoSnapshot == newIzmereno && snap.PosSnapshot == newPos) continue;
+
+                snap.IzmerenoSnapshot = newIzmereno;
+                snap.PosSnapshot = newPos;
+                snap.UpdatedAt = now;
+            }
+
+            await _context.SaveChangesAsync();
         }
 
         public async Task RecalculateChainFromAsync(int idNaloga)
