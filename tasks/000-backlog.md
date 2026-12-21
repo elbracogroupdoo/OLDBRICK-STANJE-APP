@@ -19,6 +19,7 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [ ] **[test]** Pokriti poslovnu logiku: prosuto, potrošnja, cleaning override, restock recalculation, multi-tap kese.
 
 ## UI redizajn
+- [~] **[ui]** Moderna, responsive Login stranica — [030](030-login-redesign.md). Prvi korak ka USER (konobar) panelu.
 - [x] **[ui]** Moderniji kalendar i dugmad na Unosu, kružić (0–100%, od 12h u smeru kazaljke) pri kreiranju naloga — [025](025-calendar-and-buttons-refresh.md). Kalendar sada piše mesec latinicom.
 - [x] **[ui]** Prozor za potvrdu brisanja naloga i piva u stilu aplikacije, umesto `window.confirm` — [026](026-delete-nalog-confirm-modal.md).
 - [x] **[ui]** Upozorenja pri čuvanju stanja u prozoru (umesto `window.confirm`) i zeleni krug sa kvačicom pri upisu stanja — [027](027-save-warnings-and-progress-ring.md).
@@ -33,9 +34,11 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [x] **[feature]** Sesija traje godinu dana, da korisnik ne ispada iz Analitike — [024](024-long-session.md). `Jwt:ExpireMinutes` = 525600 (van git-a). Na PROD-u.
 - [~] **[bug]** Analitika i dalje javlja "Sesija je istekla" — [029](029-analytics-session-still-expires.md). Bez `ExpireMinutes` token važi godinu dana; istekao token vodi na prijavu pa nazad na Analitiku. Na PROD-u od 14.12. (+ varijabla `Jwt__ExpireMinutes`), čeka proveru.
 - [x] **[chore]** Bez detaljnih grešaka i Swagger-a na PROD-u — [023](023-hide-error-details-and-swagger-on-prod.md). Samo lokalno; PROD vraća kratku poruku, 108 testova. Provereno na PROD-u.
-- [ ] **[chore]** Skoro svi API endpointi su javni (`[Authorize]` imaju samo `UsersController` i `AnalyticsController`); razmotriti zaštitu uz proveru koji tokovi zavise od toga.
+- [x] **[chore]** Skoro svi API endpointi su javni — rešeno u [031](031-konobar-role-and-shell.md): svi admin kontroleri traže `ADMIN`. Javan je ostao samo `GET /api/auth/hash`.
 
 ## Feature / bugovi
+- [~] **[feature]** Konobar: probni skener — tekst sa papira čita se u browseru (tesseract.js) — [032](032-konobar-probni-skener.md). Čeka probu na telefonu.
+- [~] **[feature]** USER (konobar) panel: isti Login, poseban interfejs `/konobar`, bez pristupa admin delu — [031](031-konobar-role-and-shell.md). Admin API je zaštićen (`ADMIN`), 129 + 59 testova. Sledeće: slikanje vage → čitanje (OCR/LLM) → admin potvrđuje jednim klikom.
 Iz godišnje analize anomalija na PROD-u (predloženi redosled: 014 → 015 → 016 → 017 → 019; 018 po odluci vlasnika):
 - [x] **[bug]** Popis: neaktivna kesa dobija POS = brojač — [014](014-fix-popis-inactive-kesa.md). Opcija A: POS iz stanja tog dana; 75 testova zeleno.
 - [x] **[feature]** Upozorenje: brojač kese skočio, POS nije (nedostaje Pranje) — [015](015-warn-counter-jump-without-pos.md). Pravilo: višak ≥ 10 L i ≥ 40% brojača (PROD 2026: 16 upozorenja, bez lažnih). Provereno u UI.

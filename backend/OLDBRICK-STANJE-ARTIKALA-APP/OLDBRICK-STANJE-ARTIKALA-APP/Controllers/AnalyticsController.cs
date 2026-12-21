@@ -4,8 +4,8 @@ using OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics;
 
 namespace OLDBRICK_STANJE_ARTIKALA_APP.Controllers
 {
-    /// <summary>Statistika i analitika. Dostupno svakom prijavljenom korisniku (USER ili ADMIN).</summary>
-    [Authorize]
+    /// <summary>Statistika i analitika. Samo admin; konobar (USER) nema pristup (task 031).</summary>
+    [Authorize(Roles = "ADMIN")]
     [Route("api/[controller]")]
     [ApiController]
     public class AnalyticsController : ControllerBase
