@@ -3,23 +3,25 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { LogIn, LogOut } from "lucide-react";
 import ThemeToggle from "./ThemeToggle.jsx";
+import { ADMIN, homeForRole, tokenRole } from "../utils/roles";
 
 function Navbar() {
   const navigate = useNavigate();
 
-  const [hasToken, setHasToken] = useState(
-    () => !!localStorage.getItem("token"),
-  );
+  // Token se cita pri svakom renderu (promena rute ponovo renderuje Navbar);
+  // "auth-changed" (npr. 401) samo okida novi render.
+  const [, setAuthVersion] = useState(0);
+  const token = localStorage.getItem("token");
+  const hasToken = !!token;
+  // Konobar (USER) ne vidi admin linkove (task 031)
+  const role = tokenRole(token);
+  const isAdmin = role === ADMIN;
 
   const location = useLocation();
   const isAuthActive = location.pathname === "/login";
 
   useEffect(() => {
-    setHasToken(!!localStorage.getItem("token"));
-  }, [location.pathname]);
-
-  useEffect(() => {
-    const syncAuth = () => setHasToken(!!localStorage.getItem("token"));
+    const syncAuth = () => setAuthVersion((v) => v + 1);
     window.addEventListener("auth-changed", syncAuth);
     return () => window.removeEventListener("auth-changed", syncAuth);
   }, []);
@@ -41,12 +43,17 @@ function Navbar() {
     <header className="fixed top-0 left-0 w-full z-50 bg-[#2A2F36] border-b border-white/10 text-white">
       <nav className="flex w-full items-center justify-between px-4 py-3">
         {/* Brand */}
-        <NavLink to="/" className="font-semibold tracking-tight text-[#FACC15]">
+        <NavLink
+          to={hasToken ? homeForRole(role) : "/login"}
+          className="font-semibold tracking-tight text-[#FACC15]"
+        >
           Oldbrick • Stanja
         </NavLink>
 
         {/* Desktop links */}
         <div className="hidden items-center gap-2 md:flex">
+          {isAdmin ? (
+          <>
           <NavLink
             to="/"
             className={({ isActive }) =>
@@ -87,6 +94,8 @@ function Navbar() {
           >
             Analitika
           </NavLink>
+          </>
+          ) : null}
 
           <ThemeToggle />
 

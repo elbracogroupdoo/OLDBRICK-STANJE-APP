@@ -5,6 +5,7 @@ import {
   ChartColumn,
 } from "lucide-react";
 import { getToken } from "../api/tokenStorage";
+import { ADMIN, isKonobarPath, tokenRole } from "../utils/roles";
 
 // Stavke donjeg menija (samo telefon). `match` oznacava i povezane stranice.
 const ITEMS = [
@@ -36,7 +37,10 @@ function BottomNav() {
   const { pathname } = useLocation();
 
   // Token se cita pri svakom renderu; prijava/odjava menjaju rutu pa se meni osvezi.
-  if (!getToken() || pathname === "/login") return null;
+  // Meni je admin navigacija: konobar je ne vidi, a ni admin na /konobar (task 031).
+  var token = getToken();
+  if (!token || pathname === "/login") return null;
+  if (tokenRole(token) !== ADMIN || isKonobarPath(pathname)) return null;
 
   return (
     <>

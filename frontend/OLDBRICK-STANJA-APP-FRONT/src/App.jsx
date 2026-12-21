@@ -10,9 +10,17 @@ import DailyReportPreview from "./components/DailyReportPreview.jsx";
 import DailyReports from "./pages/DailyReports.jsx";
 import ReportDetails from "./components/ReportDetails.jsx";
 import CleaningSnapshotsForm from "./components/ClearingSnapshots.jsx";
+import KonobarHome from "./pages/konobar/KonobarHome.jsx";
+import KonobarScan from "./pages/konobar/KonobarScan.jsx";
+import { ADMIN, USER } from "./utils/roles";
 
 // Analitika ucitava biblioteku za grafike tek kad se otvori
 const Analytics = lazy(() => import("./pages/Analytics.jsx"));
+
+// Admin stranice: konobar (USER) se vraca na /konobar (task 031)
+function AdminOnly({ children }) {
+  return <ProtectedRoute roles={[ADMIN]}>{children}</ProtectedRoute>;
+}
 
 function App() {
   return (
@@ -22,34 +30,78 @@ function App() {
         <Route
           path="/"
           element={
-            <ProtectedRoute>
+            <AdminOnly>
               <Home />
-            </ProtectedRoute>
+            </AdminOnly>
           }
         />
         <Route path="/login" element={<Login />} />
         <Route
           path="/daily-report/:idNaloga"
-          element={<DailyReportPreview />}
+          element={
+            <AdminOnly>
+              <DailyReportPreview />
+            </AdminOnly>
+          }
         />
         {/* uklonjene stranice: stari linkovi vode na Analitiku */}
         <Route path="/daybefore-report" element={<Navigate to="/all-reports" replace />} />
-        <Route path="/daily-reports" element={<DailyReports />} />
+        <Route
+          path="/daily-reports"
+          element={
+            <AdminOnly>
+              <DailyReports />
+            </AdminOnly>
+          }
+        />
         <Route path="/weekly-reports" element={<Navigate to="/all-reports" replace />} />
-        <Route path="/report-details" element={<ReportDetails />} />
+        <Route
+          path="/report-details"
+          element={
+            <AdminOnly>
+              <ReportDetails />
+            </AdminOnly>
+          }
+        />
         <Route
           path="/all-reports"
           element={
-            <ProtectedRoute>
+            <AdminOnly>
               <Suspense
                 fallback={<div className="px-4 pt-20 text-sm text-white/60">Učitavam…</div>}
               >
                 <Analytics />
               </Suspense>
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="/clearing-snapshots"
+          element={
+            <AdminOnly>
+              <CleaningSnapshotsForm />
+            </AdminOnly>
+          }
+        />
+
+        {/* Konobar (USER); admin moze da pogleda radi provere */}
+        <Route
+          path="/konobar"
+          element={
+            <ProtectedRoute roles={[USER, ADMIN]}>
+              <KonobarHome />
             </ProtectedRoute>
           }
         />
-        <Route path="/clearing-snapshots" element={<CleaningSnapshotsForm />} />
+        {/* Probni skener (task 032) */}
+        <Route
+          path="/konobar/skener"
+          element={
+            <ProtectedRoute roles={[USER, ADMIN]}>
+              <KonobarScan />
+            </ProtectedRoute>
+          }
+        />
       </Routes>
       <BottomNav />
     </div>

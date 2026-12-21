@@ -1,5 +1,5 @@
 # 029 — Analitika i dalje javlja "Sesija je istekla"
-Tip: bug | Status: kod gotov, čeka deploy i proveru na PROD-u | Okruženje: DEV
+Tip: bug | Status: na PROD-u (deploy 2026-12-14), čeka proveru | Okruženje: DEV
 
 ## Problem
 Posle task-a [024](024-long-session.md) (token traje godinu dana) korisnik se i dalje žali da mu sesija istekne kad otvori Analitiku.
@@ -38,6 +38,8 @@ new Date(JSON.parse(atob(localStorage.token.split('.')[1].replace(/-/g,'+').repl
 - Datum = prijava + 2h → na serveru je stara vrednost 120 (stari `appsettings.json` ili varijabla). Postaviti `Jwt__ExpireMinutes = 525600`.
 
 ## Otvoreno
-- [ ] Vlasnik: provera iznad na PROD-u (poželjno pre deploy-a).
-- [ ] Deploy backend pa frontend; posle toga se prijaviti jednom i proveriti Analitiku i sutradan.
-- [ ] Preporuka: `Jwt__ExpireMinutes = 525600` staviti i kao varijablu u panelu, da ne zavisi od `appsettings.json`, koji nije u git-u.
+- [ ] Vlasnik: provera iznad na PROD-u. Pre deploy-a nije urađena, pa uzrok nije potvrđen.
+- [x] Deploy (2026-12-14): frontend preko `main` na origin1 (Vercel); backend publish otpremljen na MonsterASP, aplikacija restartovana.
+- [x] Varijabla `Jwt__ExpireMinutes = 525600` dodata u MonsterASP panelu (2026-12-14), pa trajanje više ne zavisi od `appsettings.json`.
+- [x] Posle deploy-a: odjava + prijava na PROD-u, `exp` iz konzole = 14.12.2027 08:51 (2026-12-14). Token na PROD-u traje godinu dana.
+- [ ] Analitika radi i sutradan bez nove prijave; korisnik koji se žalio treba jednom da se odjavi i prijavi.

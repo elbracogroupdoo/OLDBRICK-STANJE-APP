@@ -7,17 +7,23 @@ function base64UrlDecode(part) {
   return atob(base64);
 }
 
-// Vraca exp u milisekundama ili null ako token nije citljiv / nema exp.
-export function tokenExpiresAt(token) {
+// Payload JWT-a kao objekat ili null ako token nije citljiv (koristi i roles.js, task 031).
+export function readTokenPayload(token) {
   if (!token || typeof token !== "string") return null;
   var parts = token.split(".");
   if (parts.length !== 3) return null;
   try {
     var payload = JSON.parse(base64UrlDecode(parts[1]));
-    return typeof payload.exp === "number" ? payload.exp * 1000 : null;
+    return payload && typeof payload === "object" ? payload : null;
   } catch {
     return null;
   }
+}
+
+// Vraca exp u milisekundama ili null ako token nije citljiv / nema exp.
+export function tokenExpiresAt(token) {
+  var payload = readTokenPayload(token);
+  return payload && typeof payload.exp === "number" ? payload.exp * 1000 : null;
 }
 
 // Necitljiv token ne smatramo isteklim; o njemu odlucuje backend (401).

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using OLDBRICK_STANJE_ARTIKALA_APP.DTOs.Beers;
 using OLDBRICK_STANJE_ARTIKALA_APP.DTOs.DailyReports;
@@ -10,6 +11,8 @@ using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace OLDBRICK_STANJE_ARTIKALA_APP.Controllers
 {
+    // Admin deo; konobar (USER) nema pristup (task 031)
+    [Authorize(Roles = "ADMIN")]
     [Route("api/[controller]")]
     [ApiController]
     public class DailyReportsController : ControllerBase
