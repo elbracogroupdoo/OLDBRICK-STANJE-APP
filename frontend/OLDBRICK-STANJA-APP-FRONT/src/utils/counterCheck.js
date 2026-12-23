@@ -115,6 +115,19 @@ export function checkCounterJumpWithoutPos({ isKesa, tapCount, entered, prev }) 
   return { brojac, posProdato, visak };
 }
 
+// ---------- Potrosnja VAGA / BROJAC pri unosu (task 034) ----------
+//
+// Isto kao u ProsutoService: Bure/Kafa = juce - danas, Kesa = danas - juce (vise tocilica = zbir).
+// "Juce" vrednosti vec sadrze dopunu, Pranje i pocetne brojace tocilica.
+export function scaleConsumption({ isKesa, tapCount, entered, prev }) {
+  if (!entered || !prev) return null;
+  if (isKesa) return enteredCounterDelta({ tapCount, entered, prev });
+
+  const now = toNumber(entered.izmereno);
+  const before = toNumber(prev.prevVaga);
+  return now === null || before === null ? null : before - now;
+}
+
 export function counterJumpLine(w) {
   return `brojač +${fmt(w.brojac)} L, a POS prodato ${fmt(w.posProdato)} L (razlika ${fmt(w.visak)} L)`;
 }

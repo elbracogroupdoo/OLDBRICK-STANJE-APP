@@ -37,6 +37,7 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [x] **[chore]** Skoro svi API endpointi su javni — rešeno u [031](031-konobar-role-and-shell.md): svi admin kontroleri traže `ADMIN`. Javan je ostao samo `GET /api/auth/hash`.
 
 ## Feature / bugovi
+- [x] **[feature]** Unos dnevnog stanja: uz „Potrošnja POS“ prikazati i potrošnju VAGA/BROJAČ — [034](034-vaga-consumption-on-entry.md). Samo front, 148 testova. Provereno u UI na DEV-u.
 - [~] **[feature]** Konobar: probni skener — tekst sa papira čita se u browseru (tesseract.js) — [032](032-konobar-probni-skener.md). Čeka probu na telefonu.
 - [~] **[feature]** USER (konobar) panel: isti Login, poseban interfejs `/konobar`, bez pristupa admin delu — [031](031-konobar-role-and-shell.md). Admin API je zaštićen (`ADMIN`), 129 + 59 testova. Sledeće: slikanje vage → čitanje (OCR/LLM) → admin potvrđuje jednim klikom.
 Iz godišnje analize anomalija na PROD-u (predloženi redosled: 014 → 015 → 016 → 017 → 019; 018 po odluci vlasnika):
