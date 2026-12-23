@@ -28,6 +28,7 @@ import {
   checkCounterJumpWithoutPos,
   counterJumpLine,
   JUMP_HINT,
+  scaleConsumption,
 } from "../utils/counterCheck";
 import {
   isNoChangeDay,
@@ -754,6 +755,13 @@ function SaveDailyReportStates({
                     ? Number(prev.prevPos) - posDanas
                     : null;
 
+                const razlikaVaga = scaleConsumption({
+                  isKesa,
+                  tapCount,
+                  entered: values[b.id],
+                  prev,
+                });
+
                 const prevTap = (t) =>
                   prev?.prevTocilice?.find((x) => x.tocilica === t)?.start;
 
@@ -899,7 +907,13 @@ function SaveDailyReportStates({
                       </div>
                     )}
 
-                    <div className="mt-2 flex items-center justify-end text-xs text-gray-400">
+                    <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
+                      <span>
+                        Potrošnja {isKesa ? "BROJAČ" : "VAGA"}:{" "}
+                        <span className="text-gray-200 font-medium">
+                          {razlikaVaga != null ? razlikaVaga.toFixed(2) : "—"}
+                        </span>
+                      </span>
                       <span>
                         Potrošnja POS:{" "}
                         <span className="text-gray-200 font-medium">

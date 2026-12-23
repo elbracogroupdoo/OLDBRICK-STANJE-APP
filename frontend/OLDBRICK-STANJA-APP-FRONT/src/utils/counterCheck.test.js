@@ -7,6 +7,7 @@ import {
   counterWarningLines,
   checkCounterJumpWithoutPos,
   counterJumpLine,
+  scaleConsumption,
 } from "./counterCheck.js";
 
 const kesa = { isKesa: true, tapCount: 1 };
@@ -184,4 +185,30 @@ test("tekst upozorenja za skok brojaca", () => {
     counterJumpLine({ brojac: 32.37, posProdato: 2.8, visak: 29.57 }),
     "brojač +32.37 L, a POS prodato 2.80 L (razlika 29.57 L)",
   );
+});
+
+// ---------- Potrosnja VAGA / BROJAC (task 034) ----------
+
+test("bure: potrosnja vage = juce - danas", () => {
+  near(scaleConsumption({ isKesa: false, tapCount: 1, entered: { izmereno: "38.5" }, prev: { prevVaga: 50 } }), 11.5);
+});
+
+test("kesa jedan brojac: potrosnja = danas - juce", () => {
+  near(scaleConsumption({ isKesa: true, tapCount: 1, entered: { izmereno: "1032.37" }, prev: { prevVaga: 1000 } }), 32.37);
+});
+
+test("kesa vise tocilica: zbir po tocilicama", () => {
+  const prev = { prevVaga: 1200, prevTocilice: [{ tocilica: 1, start: 1000 }, { tocilica: 2, start: 200 }] };
+  near(scaleConsumption({ isKesa: true, tapCount: 2, entered: { tocilice: { 1: "1020", 2: "212.37" } }, prev }), 32.37);
+});
+
+test("kesa vise tocilica: nisu unete sve tocilice -> nema potrosnje", () => {
+  const prev = { prevTocilice: [{ tocilica: 1, start: 1000 }, { tocilica: 2, start: 200 }] };
+  assert.equal(scaleConsumption({ isKesa: true, tapCount: 2, entered: { tocilice: { 1: "1020" } }, prev }), null);
+});
+
+test("potrosnja vage: prazno polje ili nema juce -> null", () => {
+  assert.equal(scaleConsumption({ isKesa: false, tapCount: 1, entered: { izmereno: "" }, prev: { prevVaga: 50 } }), null);
+  assert.equal(scaleConsumption({ isKesa: false, tapCount: 1, entered: { izmereno: "40" }, prev: { prevVaga: null } }), null);
+  assert.equal(scaleConsumption({ isKesa: false, tapCount: 1, entered: { izmereno: "40" }, prev: undefined }), null);
 });
