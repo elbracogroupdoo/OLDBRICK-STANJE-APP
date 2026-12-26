@@ -3,6 +3,7 @@ import {
   House,
   SquarePen,
   ChartColumn,
+  ScanLine,
 } from "lucide-react";
 import { getToken } from "../api/tokenStorage";
 import { ADMIN, isKonobarPath, tokenRole } from "../utils/roles";
@@ -30,6 +31,12 @@ const ITEMS = [
     label: "Analitika",
     Icon: ChartColumn,
     match: (p) => p === "/all-reports",
+  },
+  {
+    to: "/ocitavanja",
+    label: "Očitavanja",
+    Icon: ScanLine,
+    match: (p) => p === "/ocitavanja",
   },
 ];
 

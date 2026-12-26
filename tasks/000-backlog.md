@@ -37,7 +37,17 @@ Status: `[ ]` todo · `[~]` u toku · `[x]` gotovo. Dodaj nove zadatke na vrh sv
 - [x] **[chore]** Skoro svi API endpointi su javni — rešeno u [031](031-konobar-role-and-shell.md): svi admin kontroleri traže `ADMIN`. Javan je ostao samo `GET /api/auth/hash`.
 
 ## Feature / bugovi
+- [x] **[ui]** Slika očitavanja (modal skenera, Očitavanja): dupli klik uvećava / vraća — [044](044-uvecanje-slike-ocitavanja.md).
+- [x] **[ui]** Skener konobara: samo Vaga + pivo, Brojač + pivo, Kafa, Otpis (bivše „Prosuto“) — [043](043-skener-konobar-meni.md).
+- [~] **[feature]** Prenos skeniranih vrednosti (vaga, brojač, kafa, prosuto) u formu dnevnog unosa jednim klikom; PROGRAM ručno, čuvanje kao i do sada — [042](042-prenos-skenera-u-unos.md). Kasnije: PROGRAM iz sky POS API-ja.
 - [x] **[feature]** Unos dnevnog stanja: uz „Potrošnja POS“ prikazati i potrošnju VAGA/BROJAČ — [034](034-vaga-consumption-on-entry.md). Samo front, 148 testova. Provereno u UI na DEV-u.
+- [~] **[feature]** Očitavanja konobara: izmena vrednosti, slanje sa slikom (14 dana), pregled za admina; kasnije AUTO/MANUAL — [037](037-ocitavanja-konobara.md).
+- [~] **[feature]** Dnevni unos: „Unos dnevnog stanja (skener)“, modal sa skeniranim vrednostima i slikama za taj nalog (za sada samo prikaz) — [038](038-unos-stanja-skener.md).
+- [~] **[feature]** Skener vage za kafu (sivi LCD, grami) — [039](039-skener-kafe.md). Čita tačno 1605 i 1244.
+- [~] **[feature]** Skener prosutog piva (kanta sa oznakama litara, 1 decimala) — [040](040-skener-prosuto.md). Radi na prvoj slici (2,5 L); čeka još slika.
+- [ ] **[feature]** Tara: umanjenje izmerene vrednosti (bure, posuda za kafu) — [041](041-tara-umanjenje.md). Čeka informacije vlasnika.
+- [~] **[feature]** Skener brojača (Cooler Manager, OLED): vrednost linije za pivo (Haineken = CM71101717 / L1) — [036](036-skener-brojaca.md).
+- [ ] **[feature]** Skener vage, unapređenja za kasnije: provera sa jučerašnjim stanjem, 3 snimka sa glasanjem, uputstvo u kameri — [035](035-skener-vage-unapredjenja.md).
 - [~] **[feature]** Konobar: probni skener — tekst sa papira čita se u browseru (tesseract.js) — [032](032-konobar-probni-skener.md). Čeka probu na telefonu.
 - [~] **[feature]** USER (konobar) panel: isti Login, poseban interfejs `/konobar`, bez pristupa admin delu — [031](031-konobar-role-and-shell.md). Admin API je zaštićen (`ADMIN`), 129 + 59 testova. Sledeće: slikanje vage → čitanje (OCR/LLM) → admin potvrđuje jednim klikom.
 Iz godišnje analize anomalija na PROD-u (predloženi redosled: 014 → 015 → 016 → 017 → 019; 018 po odluci vlasnika):

@@ -61,6 +61,7 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
             Assert.Contains(nameof(RestockController), names);
             Assert.Contains(nameof(AnalyticsController), names);
             Assert.Contains(nameof(UsersController), names);
+            Assert.Contains(nameof(ReadingsController), names);
         }
 
         // ---------- Pravi HTTP zahtevi kroz celu aplikaciju (baza se ne koristi) ----------
@@ -71,6 +72,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
             new object[] { "/api/DailyReports/use-date?datum=2025-01-01" },
             new object[] { "/api/Restock/nalog/1/restocks" },
             new object[] { "/api/Analytics/stock" },
+            new object[] { "/api/Readings?date=2025-01-01" },
+            new object[] { "/api/Readings/1/image" },
         };
 
         [Theory]
@@ -112,6 +115,16 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Tests
         {
             using var app = new TestApp();
             var res = await app.CreateClient().GetAsync(url);
+            Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+        }
+
+        // Task 037: slanje ocitavanja trazi prijavu
+        [Fact]
+        public async Task Konobar_slanje_ocitavanja_bez_tokena_vraca_401()
+        {
+            using var app = new TestApp();
+            var res = await app.CreateClient().PostAsync("/api/Konobar/readings",
+                new StringContent("{\"vrsta\":\"vaga\",\"vrednost\":1}", System.Text.Encoding.UTF8, "application/json"));
             Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
         }
 

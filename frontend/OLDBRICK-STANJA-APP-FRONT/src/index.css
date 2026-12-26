@@ -38,6 +38,18 @@ body,
   animation: save-pulse 0.7s ease-out 0.2s 1;
 }
 
+/* Ocitavanja (task 038): nova lista se pojavi blago, bez skoka */
+@keyframes list-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.list-fade-in {
+  animation: list-fade-in 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-fade-in { animation: none; }
+}
+
 /* =========================================================================
    SVETLA TEMA  (html[data-theme="light"], vidi src/theme/theme.js)
 

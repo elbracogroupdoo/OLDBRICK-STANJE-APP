@@ -27,10 +27,34 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP.Data
         public DbSet<DailyBeerShortage> DailyBeerShortages => Set<DailyBeerShortage>();
         public DbSet<DailyCleaningSnapshot> DailyCleaningSnapshots => Set<DailyCleaningSnapshot>();
         public DbSet<DailyBeerStateTap> DailyBeerStateTaps => Set<DailyBeerStateTap>();
+        public DbSet<KonobarReading> KonobarReadings => Set<KonobarReading>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<KonobarReading>(e =>
+            {
+                e.ToTable("konobar_readings");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id");
+                e.Property(x => x.CreatedAt).HasColumnName("created_at");
+                e.Property(x => x.Datum).HasColumnName("datum");
+                e.Property(x => x.UserId).HasColumnName("user_id");
+                e.Property(x => x.Username).HasColumnName("username");
+                e.Property(x => x.Vrsta).HasColumnName("vrsta");
+                e.Property(x => x.IdPiva).HasColumnName("id_piva");
+                e.Property(x => x.Tocilica).HasColumnName("tocilica");
+                e.Property(x => x.Linija).HasColumnName("linija");
+                e.Property(x => x.Uredjaj).HasColumnName("uredjaj");
+                e.Property(x => x.Prepoznato).HasColumnName("prepoznato");
+                e.Property(x => x.Vrednost).HasColumnName("vrednost");
+                e.Property(x => x.Sigurnost).HasColumnName("sigurnost");
+                e.Property(x => x.AdminVrednost).HasColumnName("admin_vrednost");
+                e.Property(x => x.AdminIzmenjeno).HasColumnName("admin_izmenjeno");
+                e.Property(x => x.AdminUsername).HasColumnName("admin_username");
+                e.Property(x => x.Slika).HasColumnName("slika");
+            });
+
             modelBuilder.Entity<Users>(e =>
             {
                 e.ToTable("users"); 

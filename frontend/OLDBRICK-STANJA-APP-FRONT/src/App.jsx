@@ -16,6 +16,8 @@ import { ADMIN, USER } from "./utils/roles";
 
 // Analitika ucitava biblioteku za grafike tek kad se otvori
 const Analytics = lazy(() => import("./pages/Analytics.jsx"));
+// Ocitavanja konobara (task 037)
+const Readings = lazy(() => import("./pages/Readings.jsx"));
 
 // Admin stranice: konobar (USER) se vraca na /konobar (task 031)
 function AdminOnly({ children }) {
@@ -71,6 +73,16 @@ function App() {
                 fallback={<div className="px-4 pt-20 text-sm text-white/60">Učitavam…</div>}
               >
                 <Analytics />
+              </Suspense>
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="/ocitavanja"
+          element={
+            <AdminOnly>
+              <Suspense fallback={<div className="px-4 pt-20 text-sm text-white/60">Učitavam…</div>}>
+                <Readings />
               </Suspense>
             </AdminOnly>
           }

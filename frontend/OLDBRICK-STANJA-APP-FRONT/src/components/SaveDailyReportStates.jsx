@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import {
   postDailyReportStates,
   getReportStatesById,
@@ -19,7 +19,9 @@ import AddQuantityBatch from "./AddQuantityBatch";
 import { btn, closeBtn } from "./ui/buttons";
 import ConfirmModal from "./ui/ConfirmModal";
 import SaveProgress from "./ui/SaveProgress";
-import { ClipboardPen, Pencil, Trash2, PackagePlus, Eraser, Save, X } from "lucide-react";
+import { ClipboardPen, Pencil, Trash2, PackagePlus, Eraser, Save, ScanLine, X } from "lucide-react";
+import ScanDailyStateModal from "./ScanDailyStateModal";
+import { scanToForm, mergeScan } from "../utils/scanTransfer";
 import {
   checkKesaCounter,
   counterWarningDetails,
@@ -56,6 +58,8 @@ function SaveDailyReportStates({
   const [values, setValues] = useState({});
   const [articles, setArticles] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  const [showScanModal, setShowScanModal] = useState(false);
+  const closeScanModal = useCallback(() => setShowScanModal(false), []);
   const [statusMessage, setStatusMessage] = useState("");
   const [statusType, setStatusType] = useState("SUCCESS");
   const [prosutoKanta, setProsutoKanta] = useState("");
@@ -70,6 +74,8 @@ function SaveDailyReportStates({
   const [deleteError, setDeleteError] = useState("");
   const [confirmAsk, setConfirmAsk] = useState(null); // upozorenje pri cuvanju (027)
   const [saveProgress, setSaveProgress] = useState(null); // null | "running" | "done"
+  // prenos sa skenera (042): { scanned: Set("idPiva-tocilica" | "prosuto"), missing: [naziv] }
+  const [scanInfo, setScanInfo] = useState(null);
 
   console.log("SaveDailyReportStates refreshKey:", refreshKey);
 
@@ -105,7 +111,8 @@ function SaveDailyReportStates({
       .map(([t, x]) => ({ tocilica: Number(t), izmereno: Number(x) }));
   }
 
-  function openEditModal() {
+  // vec upisano stanje kao polja forme (za izmenu)
+  function editPrefill() {
     const prefill = {};
     items.forEach((x) => {
       prefill[x.idPiva] = {
@@ -119,15 +126,33 @@ function SaveDailyReportStates({
             : undefined,
       };
     });
+    return prefill;
+  }
 
-    setValues(prefill);
+  function openEditModal() {
+    setValues(editPrefill());
+    setScanInfo(null);
     setMode("edit");
     setShowModal(true);
   }
   function openCreateModal() {
     // ako dolazimo iz izmene, ocisti popunjene vrednosti iz izmene
     if (mode === "edit") setValues({});
+    setScanInfo(null);
     setMode("create");
+    setShowModal(true);
+  }
+
+  // Task 042: skenirane vrednosti u formu (unos, ili izmena ako je stanje vec upisano).
+  // Menjaju se samo VAGA/BROJAC i prosuto; PROGRAM admin upisuje, cuva se kao i do sada.
+  function handleTransfer(rows) {
+    const f = scanToForm(rows);
+    const base = hasSavedState ? editPrefill() : mode === "edit" ? {} : values;
+    setValues(mergeScan(base, f.beers));
+    if (f.prosuto != null) setProsutoKanta(f.prosuto);
+    setScanInfo({ scanned: new Set(f.scanned), missing: f.missing });
+    setMode(hasSavedState ? "edit" : "create");
+    setShowScanModal(false);
     setShowModal(true);
   }
 
@@ -518,6 +543,7 @@ function SaveDailyReportStates({
     setValues({});
     setProsutoKanta("");
     setMsg("");
+    setScanInfo(null);
   }, [idNaloga]);
 
   const articleOrder = [
@@ -580,10 +606,21 @@ function SaveDailyReportStates({
               ? "Stanje je već uneto. Koristi izmenu ili obriši nalog."
               : undefined
           }
-          className={`col-span-2 ${btn("primary", "lg")}`}
+          className={btn("primary", "lg")}
         >
           <ClipboardPen size={20} />
-          Unesi dnevno stanje
+          Unesi dnevno stanje (ručno)
+        </button>
+
+        {/* Task 038: pregled onoga sto su konobari skenirali za ovaj dan (za sada samo prikaz) */}
+        <button
+          type="button"
+          onClick={() => setShowScanModal(true)}
+          disabled={!idNaloga || !datum}
+          className={btn("secondary", "lg")}
+        >
+          <ScanLine size={20} className="text-[#FACC15]" />
+          Unos dnevnog stanja (skener)
         </button>
 
         <button
@@ -639,6 +676,15 @@ function SaveDailyReportStates({
         onConfirm={() => answerConfirm(true)}
         onCancel={() => answerConfirm(false)}
       />
+
+      {showScanModal ? (
+        <ScanDailyStateModal
+          datum={datum}
+          onClose={closeScanModal}
+          onTransfer={handleTransfer}
+          hasSavedState={hasSavedState}
+        />
+      ) : null}
 
       {saveProgress ? (
         <SaveProgress
@@ -742,6 +788,24 @@ function SaveDailyReportStates({
             </div>
 
             <div className="space-y-4">
+              {scanInfo ? (
+                <div className="rounded-lg border border-[#FACC15]/30 bg-[#FACC15]/10 px-3 py-2 text-left text-xs text-white/80">
+                  <div className="flex items-center gap-1.5 font-semibold text-[#FACC15]">
+                    <ScanLine size={14} />
+                    Preneto sa skenera: {scanInfo.scanned.size}{" "}
+                    {scanInfo.scanned.size === 1 ? "vrednost" : "vrednosti"}
+                  </div>
+                  <div className="mt-1">
+                    Upiši PROGRAM za svako pivo i proveri vrednosti, pa{" "}
+                    {mode === "edit" ? "„Sačuvaj izmene“" : "„Sačuvaj stanje“"}.
+                  </div>
+                  {scanInfo.missing.length > 0 ? (
+                    <div className="mt-1 text-amber-200">
+                      Nije poslato: {scanInfo.missing.join(", ")}. Upiši ručno ili uzmi jučerašnju vrednost (↺).
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               {displayArticles.map((b) => {
                 const isKesa =
                   (b.tipMerenja || "").trim().toLowerCase() === "kesa";
@@ -765,6 +829,34 @@ function SaveDailyReportStates({
                 const prevTap = (t) =>
                   prev?.prevTocilice?.find((x) => x.tocilica === t)?.start;
 
+                // prenos sa skenera (042): polje sa skenera je obelezeno; za neposlato prazno
+                // polje nudi se jucerasnja vrednost (mozda nije bilo prodaje)
+                const fromScan = (t) => !!scanInfo?.scanned.has(`${b.id}-${t}`);
+                const anyFromScan = Array.from({ length: tapCount }, (_, i) => i + 1).some(fromScan);
+                const scanRing = (t) => (fromScan(t) ? " ring-1 ring-[#FACC15]/60" : "");
+                const prevValueTap = (t) => (tapCount === 1 ? prev?.prevVaga : prevTap(t));
+                const currentTap = (t) =>
+                  tapCount === 1 ? values[b.id]?.izmereno : values[b.id]?.tocilice?.[t];
+                const prevOffer = (t) => {
+                  const cur = currentTap(t);
+                  const p = prevValueTap(t);
+                  if (!scanInfo || fromScan(t) || (cur !== "" && cur != null) || p == null) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        tapCount === 1
+                          ? handleChange(b.id, "izmereno", String(p))
+                          : handleTapChange(b.id, t, String(p))
+                      }
+                      className="mt-1 rounded-md border border-white/15 px-2 py-0.5 text-[11px] text-white/70 hover:border-[#FACC15]/60 hover:text-white"
+                      title="Nije skenirano: upiši jučerašnju vrednost"
+                    >
+                      ↺ juče: {Number(p).toFixed(2)}
+                    </button>
+                  );
+                };
+
                 const counterWarnings = checkKesaCounter({
                   isKesa,
                   tapCount,
@@ -784,8 +876,14 @@ function SaveDailyReportStates({
                     key={b.id}
                     className="rounded-lg border border-white/10 p-3"
                   >
-                    <div className="font-semibold text-white mb-2">
+                    <div className="font-semibold text-white mb-2 flex items-center gap-2">
                       {b.nazivPiva}
+                      {anyFromScan ? (
+                        <span className="inline-flex items-center gap-1 rounded bg-[#FACC15]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#FACC15]">
+                          <ScanLine size={11} />
+                          skener
+                        </span>
+                      ) : null}
                     </div>
 
                     {tapCount === 1 && (
@@ -823,19 +921,22 @@ function SaveDailyReportStates({
 
                     <div className="grid grid-cols-2 gap-3">
                       {tapCount === 1 ? (
-                        <input
-                          type="number"
-                          placeholder={isKesa ? "BROJAČ" : "VAGA"}
-                          value={values[b.id]?.izmereno ?? ""}
-                          onChange={(e) =>
-                            handleChange(b.id, "izmereno", e.target.value)
-                          }
-                          onWheel={(e) => e.currentTarget.blur()}
-                          className={`rounded bg-white/10 px-3 py-2 text-white
+                        <div className="flex flex-col items-start">
+                          <input
+                            type="number"
+                            placeholder={isKesa ? "BROJAČ" : "VAGA"}
+                            value={values[b.id]?.izmereno ?? ""}
+                            onChange={(e) =>
+                              handleChange(b.id, "izmereno", e.target.value)
+                            }
+                            onWheel={(e) => e.currentTarget.blur()}
+                            className={`w-full rounded bg-white/10 px-3 py-2 text-white
           ${
             isKesa ? "placeholder:text-blue-400" : "placeholder:text-gray-400"
-          }`}
-                        />
+          }${scanRing(1)}`}
+                          />
+                          {prevOffer(1)}
+                        </div>
                       ) : (
                         Array.from({ length: tapCount }, (_, i) => i + 1).map(
                           (t) => (
@@ -856,8 +957,9 @@ function SaveDailyReportStates({
                                   handleTapChange(b.id, t, e.target.value)
                                 }
                                 onWheel={(e) => e.currentTarget.blur()}
-                                className="w-full rounded bg-white/10 px-3 py-2 text-white placeholder:text-blue-400"
+                                className={`w-full rounded bg-white/10 px-3 py-2 text-white placeholder:text-blue-400${scanRing(t)}`}
                               />
+                              {prevOffer(t)}
                             </div>
                           ),
                         )
@@ -871,7 +973,7 @@ function SaveDailyReportStates({
                           handleChange(b.id, "stanjeUProgramu", e.target.value)
                         }
                         onWheel={(e) => e.currentTarget.blur()}
-                        className={`rounded bg-white/10 px-3 py-2 text-white ${
+                        className={`self-start rounded bg-white/10 px-3 py-2 text-white ${
                           tapCount > 1 ? "col-span-2" : ""
                         }`}
                       />
@@ -930,6 +1032,12 @@ function SaveDailyReportStates({
                 onChange={setProsutoKanta}
                 value={prosutoKanta}
               />
+              {scanInfo?.scanned.has("prosuto") ? (
+                <div className="-mt-3 flex items-center gap-1 text-left text-[11px] text-[#FACC15]">
+                  <ScanLine size={11} />
+                  prosuto sa skenera (litri)
+                </div>
+              ) : null}
               {statusMessage && (
                 <div
                   className={[

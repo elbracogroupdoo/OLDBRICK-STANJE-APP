@@ -227,6 +227,70 @@ UI:
 - Dijagnostika: `scene-blocks`, `scene-done`.
 - Testovi `sceneText.test.js` (6). Ukupno 146: 143 prolazi, 3 su `todo`.
 
+## Displej prave vage (2026-12-24)
+Vlasnik je poslao 3 slike prave vage DY-F1 (bure ispod): tri zelena displeja (WEIGHT, UNIT PRICE, TOTAL PRICE), tamne 7-segmentne cifre. Dosadašnje čitanje (tinta na papiru) daje „111“, „00“, „11101“.
+
+Novi modul `src/utils/scaleDisplay.js` (bez modela, ~8 KB, poseban chunk):
+1. `findDisplays`: zeleno pozadinsko svetlo po boji (G > R+40, G > B+25). Na sve 3 slike nađena su tačno 3 displeja; težina je gornji (`pickWeightDisplay`).
+2. `displayRatios` / `displayMask`: meri se R+B, ne zelena (zeleni kanal je zasićen: podloga 225, cifra 190; u R+B je cifra ~0.6 podloge). Podloga je medijana po koloni (odsjaj). Prag je Otsu, ograničen na 0.7–0.9.
+3. `estimateShear` / `unshear`: nagib LCD cifara (najoštriji profil kolona).
+4. Mreža ćelija (`digitPitch`, `digitGrid`): cifre i „1“ su poravnate udesno sa stalnim razmakom. Razmak se bira glasanjem po parovima desnih ivica, pa preciziranjem kroz najmanje kvadrate. Računa se iz gornjih 80% reda, jer se tačka inače spoji sa cifrom.
+5. `readSegments` + `sharesToDigit`: tamnoća 7 zona se poredi sa svakim šablonom cifre (slaganje po segmentu). Sigurnost je razlika prema drugoj cifri.
+6. Decimalna tačka je tamna mrlja pri dnu, između dve ćelije, jasno tamnija od ostalih razmaka. Bez nje se pretpostavljaju 2 decimale.
+7. **Provere kvaliteta** (bilo koja ne prođe = najviše 60%, žuto): nema tačke, cifre < 20 px, razmak/visina van 0.5–0.65 (DY-F1: 0.56–0.58), upaljene cifre nejednako tamne (< 0.65). Razlog se prikazuje konobaru.
+
+Rezultat na slikama vlasnika:
+- 11.50 → **11.50** (100%);
+- 26.45 → **26.45** (42–77%; „6“ ima odsjaj u uglu);
+- 18.00 (mutno, odsjaj preko poslednje cifre) → pogrešno, ali uvek označeno kao nesigurno („raspored“, „kontrast“ ili „tačka“). Bez provera je davalo „6.77“ sa 100%.
+
+U skeneru („Vaga + pivo“): ako je displej nađen, broj se čita sa njega, a natpisi na displeju se ne gledaju kao naziv piva. Bez displeja ostaje čitanje sa papira. Dijagnostika: `scale-done`, `cela-scena.jpg` (PRIVREMENO).
+
+Testovi `scaleDisplay.test.js` (11): sintetička vaga (7 brojeva, nagib, senke ugašenih segmenata), šabloni cifara, razmak kad se cifre raspadnu, i 3 isečka displeja sa telefona (`__fixtures__/scale-displays.json`, samo displej, 1/2 veličine). Ukupno 162: 159 prolazi, 3 su `todo`.
+
+Proba vlasnika na telefonu (2026-12-24, 7 slika): „solidno kad je slika jasna“.
+- Tačno: 25.40 (Kozel, ×2, ali sa lažnim „kontrast“), 11.50 (×2, 55%).
+- Pogrešno, ali žuto: 11.65 → „711.65“ (24%), 26.45 → „25.45“ (28%).
+- Brojač (Cooler Manager, beli OLED): displej nije nađen, što je očekivano. Brojač se radi kasnije.
+- **Uzrok razlike telefon/test:** slike sa telefona imaju ICC profil „Display P3“. Chrome ih pri crtanju u canvas preračuna u sRGB, a jarko zeleno se odseče (crveni kanal podloge → 0). Simulacija P3→sRGB u Node-u daje tačno iste rezultate kao telefon. Nijedan kanal (R+B, B, G, Y) to ne preživljava pouzdano.
+- **Ispravka:** `decodeImage` u `KonobarScan.jsx` učitava sliku sa `createImageBitmap(file, { colorSpaceConversion: "none" })`, kao sirove piksele, isto kao testovi. Rezerva je `<img>`. Dijagnostika: `image-decode` (`raw: true/false`).
+- Sa sirovim pikselima svih 5 slika displeja daje očekivano: 11.50, 26.45, 25.40 i 11.65 tačno, a mutno 18.00 nesigurno. Fixture ima 5 isečaka. Ukupno 164: 161 prolazi, 3 su `todo`.
+
+Druga proba posle ispravke (2026-12-24): `image-decode raw: true` na telefonu.
+- Tačno i 100%: 40.15 (Paulaner svetli) i 35.25 ×2 (Paulaner pšenični).
+- 26.45 je tačno (43%, „6“ sa odsjajem), a mutno 18.00 nesigurno („tačka, raspored, kontrast“).
+- Slika slikana **položeno** (1600×901, displeji uspravni) nije našla displej. Dodato: ako vodoravni displej nije nađen, slika se okreće za ±90° i uzima bolje čitanje (`rotate90`, `rotated` u rezultatu). Ta slika sada daje 21.50 (100%).
+- Fixture ima 8 isečaka (+40.15, 35.25, položeno 21.50) i test za okret. Ukupno 168: 165 prolazi, 3 su `todo`.
+- Vlasnik: „čita kako treba kad slika nije mutna, to je ok za sada“.
+
+## Naziv piva sa slike vage (2026-12-24)
+Odluka vlasnika: Stara cigla svetla i IPA se prepoznaju po boji priveska (beli / žuto-crni). Ostala piva imaju štampan papir, koji konobari stavljaju uspravno, ali on može da bude i pod uglom ili naopako.
+
+Novi modul `src/utils/beerLabel.js` (6 KB, poseban chunk):
+- **Papir se ne traži po svetlini.** U sirovim pikselima papir je ~90–125, kao čelik bureta, jer je ekspozicija za jarki displej. Zato se traže slova.
+- `findTextLines`: tamni oštri delovi (Bradley, poluprečnik 20) slične veličine i blizu jedan drugom grupišu se u red. Iz glavnih osa piksela (`principalAxes`) dobija se ugao reda, pod bilo kojim uglom. Vaga (displeji + tastatura) se izuzima (`scalePanel`, 1.5× veličine displeja; displeji i uspravni, `findDisplays({ upright: false })`).
+- `straightenLabel` ispravlja red u vodoravan položaj (oba položaja, 0° i 180°), a `binarize` ga pretvara u crno-belo lokalnim pragom (senka preko papira). Zatim Tesseract, PSM 6.
+- `matchPrintedLabel` (`beerMatch.js`) poredi po rečima, ne ceo naziv:
+  - komad reči od ≥4 slova („ANER“ u paulaner; 3 slova samo kod kratkih reči: koz-el, ipa);
+  - reči sa papira („psenicni“ → psenica, „svetlo“ → svetla);
+  - OCR zamene 2→z, 0→o, 1→l, 5→s;
+  - reč koju ima samo jedno pivo vredi više.
+  - Bira samo ako je skor ≥ 0.35 i ≥ 0.15 ispred drugog. Postojeći `matchBeer` (rukopis) se ne menja.
+- `findStaraCiglaTag` (boja):
+  - puna žuta oblast ≥ 1.8% slike = **IPA** (na slikama 4.0–4.4%; poklopci i okvir vage su < 1%);
+  - veliki žuti „prsten“ (okvir ≥ 3% slike, popunjenost ≤ 0.2) = **svetla** (beli privezak sa žutim rubom; videno na 1 slici, pa samo predlog osim ako tekst kaže „stara cigla“).
+- `combineBeerEvidence` spaja tekst i boju.
+
+Rezultat na 8 slika vlasnika (OCR u Node-u, 0.3–0.9 s po slici):
+- **sam tačno (5):** IPA ×2 (i položeno), Paulaner psenica ×2, Paulaner svetli (ukoso);
+- **pita, tačno je prvo (2):** Stara cigla svetla (beli privezak), Kozel („KO2¥“);
+- **pita, tačno je u ponudi (1):** Paulaner svetli sa odsečenim natpisom („…LANE R“), oba Paulanera izjednačena;
+- **nijednom sam pogrešno.**
+
+U skeneru: kad je vaga na slici, broj ide sa displeja, a naziv iz `readLabelBeer` (staro traženje u natpisima se preskače). Bez vage ostaje dosadašnje čitanje papira. Dijagnostika: `label-done` (redovi, privezak, tekstovi, kandidati).
+
+Testovi `beerLabel.test.js` (16): ose, red slova pod uglom, izuzimanje vage, crno-belo sa senkom, boja i oblik priveska, komadi reči, Stara cigla svetla/IPA, i 8 pravih OCR čitanja (`__fixtures__/label-reads.js`). Ukupno 184: 181 prolazi, 3 su `todo`.
+
 ## Očekivanja
 - Štampan tekst i jasna velika štampana slova čitaju se dobro. **Rukopis (pisana slova) Tesseract čita loše.** Ako je to bitno, sledeći korak je drugačiji model.
 - Displej vage (7-segmentne cifre) može da bude težak za Tesseract. Proba sa „Samo brojevi“ to pokazuje pre nego što se gradi ostatak.

@@ -137,6 +137,8 @@ namespace OLDBRICK_STANJE_ARTIKALA_APP
             builder.Services.AddScoped<IProsutoService, ProsutoService>();
             builder.Services.AddScoped<IRestockService, RestockService>();
             builder.Services.AddScoped<ITapBaselineService, TapBaselineService>();
+            builder.Services.AddScoped<OLDBRICK_STANJE_ARTIKALA_APP.Services.Readings.IKonobarReadingService,
+                OLDBRICK_STANJE_ARTIKALA_APP.Services.Readings.KonobarReadingService>();
             builder.Services.AddScoped<OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics.IAnalyticsService,
                 OLDBRICK_STANJE_ARTIKALA_APP.Services.Analytics.AnalyticsService>();
 

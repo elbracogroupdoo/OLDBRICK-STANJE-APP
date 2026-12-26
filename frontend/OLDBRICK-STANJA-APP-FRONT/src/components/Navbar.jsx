@@ -94,6 +94,19 @@ function Navbar() {
           >
             Analitika
           </NavLink>
+          <NavLink
+            to="/ocitavanja"
+            className={({ isActive }) =>
+              [
+                "rounded-lg px-3 py-2 text-sm transition hover:bg-white/10",
+                isActive
+                  ? "bg-white/10 text-[#FACC15] font-medium"
+                  : "text-white/80",
+              ].join(" ")
+            }
+          >
+            Očitavanja
+          </NavLink>
           </>
           ) : null}
 
